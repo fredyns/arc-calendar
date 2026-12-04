@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,7 +19,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.WindowInsets
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import dev.archcalendar.data.CalendarAccounts
 import dev.archcalendar.data.CalendarSource
@@ -43,6 +45,7 @@ class MainActivity : Activity() {
 
     private lateinit var clockView: ClockView
     private lateinit var status: TextView
+    private lateinit var accountList: LinearLayout
     private lateinit var calendarSource: CalendarSource
     private lateinit var locationSource: LocationSource
     private lateinit var calendarAccounts: CalendarAccounts
@@ -91,10 +94,13 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setOnClickListener { accountsPanel.show() }
         }
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            addView(clockView, FrameLayout.LayoutParams(-1, -1))
-            addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        val accountCard = buildAccountCard()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0B0D14.toInt()) // sama dengan latar ClockView
+            addView(clockView, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(accountCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(24), dp(8), dp(24), 0) })
+            addView(status, LinearLayout.LayoutParams(-1, -2))
         }
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -103,7 +109,7 @@ class MainActivity : Activity() {
                 @Suppress("DEPRECATION")
                 intArrayOf(insets.systemWindowInsetTop, insets.systemWindowInsetBottom)
             }
-            clockView.setPadding(0, bars[0], 0, bars[1] + dp(48))
+            clockView.setPadding(0, bars[0], 0, 0)
             status.setPadding(dp(16), dp(12), dp(16), dp(12) + bars[1])
             insets
         }
@@ -199,6 +205,55 @@ class MainActivity : Activity() {
                 pushData()
                 accountsPanel.refreshIfShowing()
             }
+        }
+        reloadAccounts()
+    }
+
+    /** Card di bawah jam: judul "Account" dan daftar akun yang terhubung, rata tengah. */
+    private fun buildAccountCard(): LinearLayout {
+        accountList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(0xFF15181E.toInt())
+                cornerRadius = dp(16).toFloat()
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = "Account"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(accountList, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            setOnClickListener { accountsPanel.show() }
+        }
+    }
+
+    private fun reloadAccounts() {
+        io.execute {
+            val names = if (calendarSource.hasPermission()) {
+                calendarAccounts.load().map { it.account.name }.distinct()
+            } else {
+                emptyList()
+            }
+            main.post { showAccounts(names) }
+        }
+    }
+
+    private fun showAccounts(names: List<String>) {
+        accountList.removeAllViews()
+        val rows = names.ifEmpty { listOf("Belum ada akun terhubung") }
+        for (name in rows) {
+            accountList.addView(TextView(this).apply {
+                text = name
+                setTextColor(if (names.isEmpty()) 0x99FFFFFF.toInt() else 0xFFCFCFCF.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(2), 0, dp(2))
+            }, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
