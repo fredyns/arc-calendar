@@ -1,108 +1,108 @@
-%% Calendar & Prayer Lockscreen - rencana 4 Desember 2026
+%% Calendar & Prayer Lockscreen - rencana v1.1, 4 Desember 2026
 %% Satu diagram Mermaid; buka sebagai flowchart, bukan Markdown fenced code.
 flowchart TB
     subgraph GATE["M0 - Kelayakan Vivo Y400 / OriginOS 6"]
-        POC["APK PoC WallpaperService dengan data dummy"]
-        DEVICE["Uji picker, lockscreen, jam bawaan, fingerprint, reboot dan daya"]
+        POC["APK PoC: wallpaper, mask SweepGradient, data dummy"]
+        DEVICE["Uji picker, lockscreen, jam bawaan, fingerprint, reboot"]
+        PROBE["Uji sentuhan, lokasi dari engine, widget tiga lapis"]
         GO{"Terlihat di lockscreen dan layout layak?"}
         YES["GO: lanjut MVP; catat home+lock atau lock-only"]
-        CONDITIONAL["Layout kompromi: review konkret bila jam sistem tetap ada"]
-        NO["NO-GO: dokumentasikan bukti; keputusan perubahan lingkup"]
-        LIMIT["Activity showWhenLocked hanya eksperimen manual; bukan pengganti keyguard"]
-        POC --> DEVICE --> GO
+        CONDITIONAL["Layout kompromi: review bila jam sistem tetap ada"]
+        NO["NO-GO: widget + layar aplikasi jadi produk utama, keputusan pengguna"]
+        POC --> DEVICE --> PROBE --> GO
         GO -->|Ya| YES
         GO -->|Bersyarat| CONDITIONAL
         GO -->|Tidak| NO
-        NO -.-> LIMIT
     end
 
-    subgraph DATA["Data dan pengaturan - offline first"]
-        UI["Compose: wilayah, zona, kalender, posisi, privasi, preview"]
-        PREF["DataStore preferences"]
-        API["EQuran: provinsi / kabkota / jadwal bulanan"]
-        WORK["WorkManager: refresh jaringan tertunda; bukan tick jam"]
-        PR["PrayerRepository: validasi HTTP, code, tanggal dan HH:mm"]
-        ROOM["Room: bulan ini dan berikutnya, key wilayah+periode, fetchedAt"]
-        ZONE["LocalDate + waktu wilayah + ZoneId menjadi Instant"]
+    subgraph DATA["Data - semua di perangkat, tanpa jaringan"]
+        UI["Compose: kalender, lokasi, posisi, privasi, preview"]
+        PREF["DataStore: lokasi dibulatkan, kalender terpilih, tampilan"]
+        LOC["Lokasi: coarse otomatis atau manual"]
+        RECHECK{"Salat berikutnya kurang dari 30 menit dan belum dicek?"}
+        MOVED{"Pindah lebih dari 25 km?"}
+        PCALC["PrayerCalculator: parameter Kemenag, ihtiyat, hari ini + besok"]
         CP["Android Calendar Provider + READ_CALENDAR"]
         OBS["ContentObserver dan refresh saat visible"]
         CR["CalendarRepository: Instances, recurrence, kalender terpilih"]
         AD["All-day sebagai rentang tanggal; akhir eksklusif"]
-        CLOCK["Clock injectable: satu snapshot now N per RenderPlan"]
-        SNAP["ClockSnapshot immutable + status fresh/cache/missing"]
+        CLOCK["Clock injectable: satu now N per RenderPlan; zona perangkat"]
+        SNAP["ClockSnapshot immutable"]
         UI --> PREF
-        UI --> PR
-        WORK --> PR
-        API --> PR --> ROOM --> ZONE
+        PREF --> LOC
+        LOC --> RECHECK
+        RECHECK -->|Ya| MOVED
+        MOVED -->|Ya| PCALC
+        PREF --> PCALC
         CP --> CR
         OBS --> CR
         CR --> AD
         CR --> SNAP
         AD --> SNAP
-        ZONE --> SNAP
+        PCALC --> SNAP
         PREF --> SNAP
         CLOCK --> SNAP
     end
 
     subgraph DOMAIN["M1 - Algoritma domain murni Kotlin"]
-        H["Tetapkan H = N + 12h dan F = N + 6h"]
-        CLIP["Timed event: s = max(begin,N); e = min(end,H); simpan s kurang dari e"]
-        DOT["Salat: hanya N kurang atau sama dengan p, dan p kurang dari H"]
-        ALL["All-day beririsan tanggal horizon: list dan satu full edge; tanpa arc durasi"]
+        H["H = N + 12h, F = N + 6h"]
+        CLIP["Timed event: s = max(begin,N); e = min(end,H); simpan bila s kurang dari e"]
+        DOT["Salat upcoming: p dari N sampai sebelum H; past: tampil sampai p + 1h"]
+        ALL["All-day beririsan tanggal horizon: daftar + satu edge penuh"]
         SORT["Sort interval menurut s, e, stable key"]
-        HEAP["Min-heap: lepas ring bila end kurang atau sama dengan s; reuse atau tambah ring"]
-        CAP["Hitung kapasitas radius; kompres gap/stroke; overflow eksplisit bila tidak muat"]
-        ALPHA["Alpha global: 1 sampai F; lalu linear menuju 0 pada H"]
-        GEOM["Sudut dial 12 jam; sweep positif; pecah di seam dan F tanpa ganti ring"]
-        PLAN["RenderPlan: angka, jarum, arcs, dots, edge, agenda rows"]
+        HEAP["Min-heap: utamakan ring sebelumnya, lalu ring bebas terkecil"]
+        MAX["MAX_CALENDAR_RINGS = 4; sisanya overflow ke daftar"]
+        GEOM["Ring 0 paling luar, tumbuh ke dalam; sudut dial 12 jam"]
+        NEXT["nextBoundary: menit berikutnya, event berakhir, titik kedaluwarsa"]
+        PLAN["RenderPlan: angka, jarum, arcs, dots, edge, daftar, tanggal"]
         SNAP --> H
-        H --> CLIP --> SORT --> HEAP --> CAP --> GEOM
-        H --> DOT
-        H --> ALL
-        H --> ALPHA
-        ALPHA --> GEOM
-        ALPHA --> DOT
-        GEOM --> PLAN
-        DOT --> PLAN
-        ALL --> PLAN
+        H --> CLIP --> SORT --> HEAP --> MAX --> GEOM --> PLAN
+        H --> DOT --> PLAN
+        H --> ALL --> PLAN
+        H --> NEXT --> PLAN
     end
 
-    subgraph VIEW["M4 - Renderer dan lifecycle"]
-        R["Canvas renderer bersama; tanpa I/O"]
-        L1["Draw 1: background, jarum dan angka 1-12; tanpa steps/baterai"]
-        L2["Draw 2: busur kalender dan thin full edge all-day"]
-        L3["Draw 3: prayer dots hijau ukuran sama di atas ring terluar"]
-        L4["Draw 4: tanggal dan list pada area terpisah"]
-        WALL["WallpaperService.Engine per Surface"]
-        PREVIEW["Compose preview memakai renderer sama"]
-        VIS{"Visible dan Surface valid?"}
-        TICK["Tick visible 1 detik; now baru; batas horizon dihitung ulang"]
-        STOP["Hidden/destroyed: batalkan tick dan cleanup; resume hitung now baru"]
+    subgraph VIEW["M1 renderer, M4 aplikasi + wallpaper, M5 widget"]
+        R["Canvas renderer bersama; tanpa I/O; lockHardwareCanvas"]
+        L1["1-4: dasar, daftar dan tanggal, angka 1-12, jarum"]
+        L2["5: edge all-day alpha tetap"]
+        L3["6: saveLayer busur + titik upcoming, DST_IN SweepGradient: 1 sampai +6h, 0 di +12h"]
+        L4["7: titik salat past, alpha tetap"]
+        APP["Layar aplikasi: jarum detik, tick 1 detik"]
+        WALL["WallpaperService.Engine: tanpa jarum detik; frame di nextBoundary"]
+        WIDGET["AppWidget: bitmap bawah, AnalogClock tanpa detik, bitmap atas"]
+        TAP["Tap pada dial: buka MainActivity, requestDismissKeyguard"]
+        VIS{"Wallpaper visible?"}
+        STOP["Hidden: batalkan jadwal; resume ambil N baru"]
         PLAN --> R --> L1 --> L2 --> L3 --> L4
+        L4 --> APP
         L4 --> WALL
-        L4 --> PREVIEW
+        L4 --> WIDGET
         WALL --> VIS
-        VIS -->|Ya| TICK
+        VIS -->|Ya| RECHECK
         VIS -->|Tidak| STOP
-        TICK -.-> CLOCK
+        WALL --> TAP
+        WIDGET --> TAP
     end
 
-    subgraph RELEASE["M2-M5 - Integrasi, pengujian dan rilis"]
-        M1["M1: domain + renderer + FakeClock + golden tests"]
+    subgraph RELEASE["Milestones dan rilis"]
+        M1["M1: domain + renderer + FakeClock + screenshot test"]
         M2["M2: Calendar Provider, recurrence, all-day, izin dicabut"]
-        M3["M3: contract smoke test EQuran, Room, offline dan batas bulan"]
-        M4["M4: setup, privasi, lifecycle dan diagnosis"]
-        TEST["M5: boundary now/+6h/+12h, overlap, layer, reboot, soak, daya"]
-        ACCEPT{"Acceptance criteria AC01-AC14 lulus?"}
-        FIX["Perbaiki atau catat keputusan lingkup; ulangi test terkait"]
-        APK["Signed APK + bukti lockscreen Y400 + panduan + batas firmware"]
+        M3["M3: perhitungan salat terkalibrasi Kemenag + pemicu lokasi"]
+        M4["M4: layar aplikasi, wallpaper, privasi, sentuhan"]
+        M5["M5: widget layar utama"]
+        TEST["M6: uji perangkat, satu malam daya, AC01-AC15"]
+        ACCEPT{"Acceptance criteria lulus?"}
+        FIX["Perbaiki atau catat keputusan lingkup"]
+        APK["Signed APK + bukti Y400 + panduan + batasan"]
         YES --> M1
         CONDITIONAL -->|Layout disetujui| M1
+        NO -.->|Disetujui pengguna| M1
         M1 --> M2
         M1 --> M3
         M2 --> M4
         M3 --> M4
-        M4 --> TEST --> ACCEPT
+        M4 --> M5 --> TEST --> ACCEPT
         ACCEPT -->|Tidak| FIX --> TEST
         ACCEPT -->|Ya| APK
     end
