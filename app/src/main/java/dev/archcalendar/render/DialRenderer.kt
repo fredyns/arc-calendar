@@ -14,8 +14,10 @@ import android.text.TextUtils
 import dev.archcalendar.domain.AgendaMarker
 import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.RenderPlan
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class DialLayer { ALL, UNDER_HANDS, OVER_HANDS }
 
@@ -225,29 +227,48 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         canvas.drawLine(cx - ca * tail, cy - sa * tail, cx + ca * length, cy + sa * length, paint)
     }
 
+    /**
+     * Daftar agenda rata tengah. Tiap baris diapit penanda berwarna kalender di kiri dan kanan, dan lebar
+     * teksnya mengikuti ruang kosong di dalam lingkaran angka pada ketinggian baris itu.
+     */
     private fun drawAgenda(canvas: Canvas, plan: RenderPlan, cx: Float, cy: Float, rNumbers: Float) {
         if (plan.agendaRows.isEmpty()) return
         val size = rNumbers * 0.105f
         textPaint.textSize = size
         mutedPaint.textSize = size * 0.9f
         val lineHeight = size * 1.45f
-        val left = cx - rNumbers * 0.5f
-        val textLeft = left + size * 1.2f
-        val maxWidth = rNumbers * 1.15f - size * 1.2f
-        var y = cy - rNumbers * 0.62f
+        val markerRadius = size * 0.16f
+        val markerGap = size * 0.45f
+        val markerSpace = markerGap + 2 * markerRadius
+        // Batas ruang kosong: sedikit di dalam sisi dalam angka jam.
+        val free = rNumbers * 0.82f
+        var y = cy - rNumbers * 0.48f
         for (row in plan.agendaRows) {
-            drawMarker(canvas, row.marker, row.color, left + size * 0.4f, y - size * 0.35f, size * 0.32f)
+            val textWidth = (chordHalf(free, cy, y - size, y + size * 0.3f) - markerSpace) * 2f
             // Berjadwal: "hh:mm judul"; sepanjang hari: judul saja.
             val label = listOf(row.timeLabel, row.title.orEmpty())
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
-            val shown = TextUtils.ellipsize(label, textPaint, maxWidth, TextUtils.TruncateAt.END)
-            canvas.drawText(shown, 0, shown.length, textLeft, y, textPaint)
+            val shown = TextUtils.ellipsize(label, textPaint, textWidth.coerceAtLeast(0f), TextUtils.TruncateAt.END)
+            if (shown.isNotEmpty()) {
+                val w = textPaint.measureText(shown, 0, shown.length)
+                val markerY = y - size * 0.35f
+                canvas.drawText(shown, 0, shown.length, cx - w / 2f, y, textPaint)
+                drawMarker(canvas, row.marker, row.color, cx - w / 2f - markerGap - markerRadius, markerY, markerRadius)
+                drawMarker(canvas, row.marker, row.color, cx + w / 2f + markerGap + markerRadius, markerY, markerRadius)
+            }
             y += lineHeight
         }
         if (plan.agendaMoreCount > 0) {
-            canvas.drawText("+${plan.agendaMoreCount} lainnya…", textLeft, y, mutedPaint)
+            val more = "+${plan.agendaMoreCount} lainnya…"
+            canvas.drawText(more, cx - mutedPaint.measureText(more) / 2f, y, mutedPaint)
         }
+    }
+
+    /** Setengah lebar lingkaran berjari-jari [r] (pusat [cy]) yang muat untuk seluruh pita [top]..[bottom]. */
+    private fun chordHalf(r: Float, cy: Float, top: Float, bottom: Float): Float {
+        val dy = maxOf(abs(top - cy), abs(bottom - cy))
+        return if (dy >= r) 0f else sqrt(r * r - dy * dy)
     }
 
     private fun drawMarker(canvas: Canvas, marker: AgendaMarker, color: Int, x: Float, y: Float, r: Float) {
