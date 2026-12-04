@@ -5,7 +5,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.PriorityQueue
 import java.util.TreeSet
@@ -139,14 +138,20 @@ class DialPlanner(private val config: DialConfig = DialConfig()) {
         return result to overflow
     }
 
-    private fun nextBoundary(
+    /**
+     * Waktu paling awal sesuatu di dial berubah: kelipatan [step] berikutnya, pergantian tanggal,
+     * awal/akhir event, waktu salat, dan hilangnya titik salat. Widget memakai [step] lebih panjang.
+     */
+    fun nextBoundary(
         now: Instant,
         zone: ZoneId,
         timed: List<CalendarOccurrence>,
         prayers: List<PrayerTime>,
+        step: Duration = Duration.ofMinutes(1),
     ): Instant {
+        val stepSeconds = step.seconds.coerceAtLeast(1)
         val candidates = mutableListOf(
-            now.truncatedTo(ChronoUnit.MINUTES).plus(Duration.ofMinutes(1)),
+            Instant.ofEpochSecond((now.epochSecond / stepSeconds + 1) * stepSeconds),
             now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant(),
         )
         timed.forEach { candidates += it.begin; candidates += it.end }

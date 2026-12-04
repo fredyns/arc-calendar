@@ -17,6 +17,8 @@ import dev.archcalendar.domain.RenderPlan
 import kotlin.math.cos
 import kotlin.math.sin
 
+enum class DialLayer { ALL, UNDER_HANDS, OVER_HANDS }
+
 /** Renderer Canvas bersama (rencana bagian 10). Tidak melakukan I/O. */
 class DialRenderer(private val density: Float, private val config: DialConfig = DialConfig()) {
 
@@ -73,7 +75,41 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
     private var maskShader: SweepGradient? = null
     private var maskCenter = Float.NaN to Float.NaN
 
-    fun draw(canvas: Canvas, plan: RenderPlan, cx: Float, cy: Float, radius: Float, showSecondHand: Boolean) {
+    /** Panjang (dari pusat), ekor, dan tebal jarum dalam px. */
+    data class HandSpec(val length: Float, val tail: Float, val width: Float)
+
+    private fun innerRadius(radius: Float): Float {
+        val dp = density
+        val rEdge = radius - config.edgeStrokeDp * dp
+        val rRing0 = rEdge - config.dotDiameterDp * dp / 2f - 2 * dp
+        val ringStroke = config.ringStrokeDp * dp
+        val rLastRing = rRing0 - (config.maxCalendarRings - 1) * (ringStroke + config.ringGapDp * dp)
+        return rLastRing - ringStroke / 2f - 4 * dp
+    }
+
+    private fun numbersRadius(rInner: Float) = rInner - rInner * 0.2f * 0.85f
+
+    fun hourHand(radius: Float) = HandSpec(numbersRadius(innerRadius(radius)) * 0.55f, 0f, 5f * density)
+
+    fun minuteHand(radius: Float) = HandSpec(numbersRadius(innerRadius(radius)) * 0.92f, 0f, 3.5f * density)
+
+    /** Menggambar satu jarum jam/menit dengan warna jarum dial (dipakai juga untuk bitmap jarum widget). */
+    fun drawHand(canvas: Canvas, cx: Float, cy: Float, angle: Float, spec: HandSpec) =
+        drawHand(canvas, cx, cy, angle, spec.length, spec.tail, spec.width, handPaint)
+
+    /**
+     * [layer] memisahkan dial untuk widget: [DialLayer.UNDER_HANDS] (dasar, teks, tick, angka) di bawah
+     * jarum sistem, [DialLayer.OVER_HANDS] (tutup pusat, rim, busur, titik) di atasnya.
+     */
+    fun draw(
+        canvas: Canvas,
+        plan: RenderPlan,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        showSecondHand: Boolean,
+        layer: DialLayer = DialLayer.ALL,
+    ) {
         val dp = density
         val edgeStroke = config.edgeStrokeDp * dp
         val ringStroke = config.ringStrokeDp * dp
@@ -83,49 +119,54 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         val rEdge = radius - edgeStroke
         val rRing0 = rEdge - dotRadius - 2 * dp
         fun ringRadius(i: Int) = rRing0 - i * (ringStroke + ringGap)
-        val rInner = ringRadius(config.maxCalendarRings - 1) - ringStroke / 2f - 4 * dp
+        val rInner = innerRadius(radius)
+        val rNumbers = numbersRadius(rInner)
 
-        // 1. Dasar dial.
-        canvas.drawCircle(cx, cy, rEdge, dialFill)
+        if (layer != DialLayer.OVER_HANDS) {
+            // 1. Dasar dial.
+            canvas.drawCircle(cx, cy, rEdge, dialFill)
 
-        // 2. Teks di dalam dial: daftar agenda dan tanggal.
-        val numberSize = rInner * 0.2f
-        val rNumbers = rInner - numberSize * 0.85f
-        drawAgenda(canvas, plan, cx, cy, rNumbers)
-        drawDate(canvas, plan, cx, cy, rNumbers)
+            // 2. Teks di dalam dial: daftar agenda dan tanggal.
+            val numberSize = rInner * 0.2f
+            drawAgenda(canvas, plan, cx, cy, rNumbers)
+            drawDate(canvas, plan, cx, cy, rNumbers)
 
-        // 3. Tick menit (abu-abu), tick jam di 12 posisi, dan angka 1-12.
-        tickPaint.strokeWidth = 1.5f * dp
-        minuteTickPaint.strokeWidth = 1f * dp
-        numberPaint.textSize = numberSize
-        val tickOuter = rInner
-        val tickInner = rInner - rInner * 0.05f
-        val minuteTickInner = rInner - rInner * 0.025f
-        for (m in 0 until 60) {
-            if (m % 5 == 0) continue
-            val a = Math.toRadians(m * 6.0 - 90.0)
-            val ca = cos(a).toFloat()
-            val sa = sin(a).toFloat()
-            canvas.drawLine(
-                cx + ca * minuteTickInner, cy + sa * minuteTickInner,
-                cx + ca * tickOuter, cy + sa * tickOuter, minuteTickPaint,
-            )
+            // 3. Tick menit (abu-abu), tick jam di 12 posisi, dan angka 1-12.
+            tickPaint.strokeWidth = 1.5f * dp
+            minuteTickPaint.strokeWidth = 1f * dp
+            numberPaint.textSize = numberSize
+            val tickOuter = rInner
+            val tickInner = rInner - rInner * 0.05f
+            val minuteTickInner = rInner - rInner * 0.025f
+            for (m in 0 until 60) {
+                if (m % 5 == 0) continue
+                val a = Math.toRadians(m * 6.0 - 90.0)
+                val ca = cos(a).toFloat()
+                val sa = sin(a).toFloat()
+                canvas.drawLine(
+                    cx + ca * minuteTickInner, cy + sa * minuteTickInner,
+                    cx + ca * tickOuter, cy + sa * tickOuter, minuteTickPaint,
+                )
+            }
+            val numberBaseline = (numberPaint.descent() + numberPaint.ascent()) / 2f
+            for (h in 1..12) {
+                val a = Math.toRadians(h * 30.0 - 90.0)
+                val ca = cos(a).toFloat()
+                val sa = sin(a).toFloat()
+                canvas.drawLine(cx + ca * tickInner, cy + sa * tickInner, cx + ca * tickOuter, cy + sa * tickOuter, tickPaint)
+                canvas.drawText(h.toString(), cx + ca * rNumbers, cy + sa * rNumbers - numberBaseline, numberPaint)
+            }
         }
-        val numberBaseline = (numberPaint.descent() + numberPaint.ascent()) / 2f
-        for (h in 1..12) {
-            val a = Math.toRadians(h * 30.0 - 90.0)
-            val ca = cos(a).toFloat()
-            val sa = sin(a).toFloat()
-            canvas.drawLine(cx + ca * tickInner, cy + sa * tickInner, cx + ca * tickOuter, cy + sa * tickOuter, tickPaint)
-            canvas.drawText(h.toString(), cx + ca * rNumbers, cy + sa * rNumbers - numberBaseline, numberPaint)
-        }
 
-        // 4. Jarum.
-        drawHand(canvas, cx, cy, plan.hourAngle, rNumbers * 0.55f, 0f, 5f * dp, handPaint)
-        drawHand(canvas, cx, cy, plan.minuteAngle, rNumbers * 0.92f, 0f, 3.5f * dp, handPaint)
-        if (showSecondHand) {
-            drawHand(canvas, cx, cy, plan.secondAngle, rNumbers * 0.98f, rNumbers * 0.18f, 1.5f * dp, secondPaint)
+        // 4. Jarum (hanya mode ALL; di widget jarum digerakkan AnalogClock sistem).
+        if (layer == DialLayer.ALL) {
+            drawHand(canvas, cx, cy, plan.hourAngle, hourHand(radius))
+            drawHand(canvas, cx, cy, plan.minuteAngle, minuteHand(radius))
+            if (showSecondHand) {
+                drawHand(canvas, cx, cy, plan.secondAngle, rNumbers * 0.98f, rNumbers * 0.18f, 1.5f * dp, secondPaint)
+            }
         }
+        if (layer == DialLayer.UNDER_HANDS) return
         canvas.drawCircle(cx, cy, 5f * dp, handPaint)
         if (showSecondHand) canvas.drawCircle(cx, cy, 2f * dp, secondPaint)
 

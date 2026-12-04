@@ -28,6 +28,7 @@ import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.PrayerCalculator
 import dev.archcalendar.domain.PrayerTime
 import dev.archcalendar.domain.RenderPlan
+import dev.archcalendar.widget.DialWidget
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -204,6 +205,7 @@ class MainActivity : Activity() {
                 calendarResult = result
                 pushData()
                 accountsPanel.refreshIfShowing()
+                DialWidget.requestRefresh(this)
             }
         }
         reloadAccounts()

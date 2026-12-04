@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget dial: AnalogClock (dial bitmap bawah + jarum sistem) lalu bitmap atas. Isi diisi DialWidget. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <AnalogClock
+        android:id="@+id/widget_clock"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:dial="@drawable/widget_blank"
+        android:hand_hour="@drawable/widget_blank"
+        android:hand_minute="@drawable/widget_blank" />
+
+    <ImageView
+        android:id="@+id/widget_over"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerInside" />
+</FrameLayout>

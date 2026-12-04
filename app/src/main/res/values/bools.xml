@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget butuh jarum kustom AnalogClock di RemoteViews (API 31+). -->
+    <bool name="widget_supported">false</bool>
+</resources>
