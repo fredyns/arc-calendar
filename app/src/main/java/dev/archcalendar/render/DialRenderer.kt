@@ -34,6 +34,15 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRAYER_GREEN }
+    private val dotBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.BLACK
+        strokeWidth = 1f // garis paling tipis (1 px) agar titik kontras di atas busur.
+    }
+    private val minuteTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF808080.toInt()
+        strokeCap = Paint.Cap.ROUND
+    }
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         strokeCap = Paint.Cap.ROUND
@@ -51,7 +60,7 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         color = 0xFFE5262B.toInt()
         strokeCap = Paint.Cap.ROUND
     }
-    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = AGENDA_TEXT }
     private val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3FFFFFF.toInt() }
     private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -85,19 +94,29 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         drawAgenda(canvas, plan, cx, cy, rNumbers)
         drawDate(canvas, plan, cx, cy, rNumbers)
 
-        // 3. Tick dan angka 1-12.
+        // 3. Tick menit (abu-abu), tick jam di 12 posisi, dan angka 1-12.
         tickPaint.strokeWidth = 1.5f * dp
+        minuteTickPaint.strokeWidth = 1f * dp
         numberPaint.textSize = numberSize
         val tickOuter = rInner
         val tickInner = rInner - rInner * 0.05f
+        val minuteTickInner = rInner - rInner * 0.025f
+        for (m in 0 until 60) {
+            if (m % 5 == 0) continue
+            val a = Math.toRadians(m * 6.0 - 90.0)
+            val ca = cos(a).toFloat()
+            val sa = sin(a).toFloat()
+            canvas.drawLine(
+                cx + ca * minuteTickInner, cy + sa * minuteTickInner,
+                cx + ca * tickOuter, cy + sa * tickOuter, minuteTickPaint,
+            )
+        }
         val numberBaseline = (numberPaint.descent() + numberPaint.ascent()) / 2f
         for (h in 1..12) {
             val a = Math.toRadians(h * 30.0 - 90.0)
             val ca = cos(a).toFloat()
             val sa = sin(a).toFloat()
-            if (h % 3 != 0) {
-                canvas.drawLine(cx + ca * tickInner, cy + sa * tickInner, cx + ca * tickOuter, cy + sa * tickOuter, tickPaint)
-            }
+            canvas.drawLine(cx + ca * tickInner, cy + sa * tickInner, cx + ca * tickOuter, cy + sa * tickOuter, tickPaint)
             canvas.drawText(h.toString(), cx + ca * rNumbers, cy + sa * rNumbers - numberBaseline, numberPaint)
         }
 
@@ -140,8 +159,13 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         // 7. Titik salat di atas semuanya; alpha per titik.
         for (dot in plan.dots) {
             val a = Math.toRadians(dot.angle.toDouble())
-            dotPaint.alpha = (dot.alpha * 255).toInt().coerceIn(0, 255)
-            canvas.drawCircle(cx + cos(a).toFloat() * rRing0, cy + sin(a).toFloat() * rRing0, dotRadius, dotPaint)
+            val alpha = (dot.alpha * 255).toInt().coerceIn(0, 255)
+            val x = cx + cos(a).toFloat() * rRing0
+            val y = cy + sin(a).toFloat() * rRing0
+            dotPaint.alpha = alpha
+            dotBorderPaint.alpha = alpha
+            canvas.drawCircle(x, y, dotRadius, dotPaint)
+            canvas.drawCircle(x, y, dotRadius - dotBorderPaint.strokeWidth / 2f, dotBorderPaint)
         }
     }
 
@@ -177,10 +201,10 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         var y = cy - rNumbers * 0.62f
         for (row in plan.agendaRows) {
             drawMarker(canvas, row.marker, row.color, left + size * 0.4f, y - size * 0.35f, size * 0.32f)
-            val label = buildString {
-                append(row.timeLabel)
-                row.title?.takeIf { it.isNotBlank() }?.let { append("  ").append(it) }
-            }
+            // Berjadwal: "hh:mm judul"; sepanjang hari: judul saja.
+            val label = listOf(row.timeLabel, row.title.orEmpty())
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
             val shown = TextUtils.ellipsize(label, textPaint, maxWidth, TextUtils.TruncateAt.END)
             canvas.drawText(shown, 0, shown.length, textLeft, y, textPaint)
             y += lineHeight
@@ -221,5 +245,6 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
 
     companion object {
         const val PRAYER_GREEN = 0xFF2EE05A.toInt()
+        const val AGENDA_TEXT = 0xFFCFCFCF.toInt()
     }
 }

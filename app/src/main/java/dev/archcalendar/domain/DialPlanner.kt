@@ -71,12 +71,11 @@ class DialPlanner(private val config: DialConfig = DialConfig()) {
 
         val rows = buildList {
             relevantAllDay.forEach {
-                val label = if (it.startDate > today) "Besok · sepanjang hari" else "Sepanjang hari"
-                add(AgendaRow(AgendaMarker.ALL_DAY, it.color, label, it.title))
+                add(AgendaRow(AgendaMarker.ALL_DAY, it.color, "", it.title))
             }
             clipped.forEach { c ->
                 val marker = if (c.ev.begin <= now) AgendaMarker.CURRENT else AgendaMarker.FUTURE
-                add(AgendaRow(marker, c.ev.color, timeRange(c.ev.begin, c.ev.end, zone, today), c.ev.title))
+                add(AgendaRow(marker, c.ev.color, TIME_FORMAT.format(c.ev.begin.atZone(zone)), c.ev.title))
             }
         }
 
@@ -155,16 +154,9 @@ class DialPlanner(private val config: DialConfig = DialConfig()) {
         return candidates.filter { it > now }.min()
     }
 
-    private fun timeRange(begin: Instant, end: Instant, zone: ZoneId, today: LocalDate): String {
-        val b = begin.atZone(zone)
-        val e = end.atZone(zone)
-        val prefix = if (b.toLocalDate() > today) "Besok " else ""
-        return prefix + TIME_FORMAT.format(b) + "–" + TIME_FORMAT.format(e)
-    }
-
     companion object {
         private val ID = Locale.forLanguageTag("id-ID")
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE\nd MMMM", ID)
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE\nd MMM", ID)
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", ID)
 
         /** theta(t) bagian 9: 0° di kanan, searah jarum jam, 12 di atas. */

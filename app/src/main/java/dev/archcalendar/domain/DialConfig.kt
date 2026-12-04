@@ -13,7 +13,7 @@ data class DialConfig(
     val locationRecalcDistanceKm: Double = 25.0,
     val locationMaxAge: Duration = Duration.ofMinutes(15),
     val agendaMaxRows: Int = 3,
-    val ringStrokeDp: Float = 5f,
+    val ringStrokeDp: Float = 10f,
     val ringGapDp: Float = 2f,
     val edgeStrokeDp: Float = 1f,
     val dotDiameterDp: Float = 10f,
