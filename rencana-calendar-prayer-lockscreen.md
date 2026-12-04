@@ -71,8 +71,8 @@ Semua nilai berada di satu objek konfigurasi domain (`DialConfig`) agar mudah di
 | `LOCATION_RECALC_DISTANCE_KM` | 25 km | ±1 menit pergeseran waktu salat pada arah timur–barat di khatulistiwa. |
 | `LOCATION_MAX_AGE` | 15 menit | Lokasi terakhir yang lebih tua dari ini memicu permintaan lokasi baru. |
 | `AGENDA_MAX_ROWS` | 3 | Baris daftar di dalam dial. |
-| `RING_STROKE` / `RING_GAP` / `EDGE_STROKE` | 3dp / 2dp / 1dp | Dikalibrasi visual di Y400. |
-| `DOT_DIAMETER` | 8dp | Sama untuk semua titik salat. |
+| `RING_STROKE` / `RING_GAP` / `EDGE_STROKE` | 5dp / 2dp / 1dp | Dari uji visual emulator; dikalibrasi ulang di Y400. |
+| `DOT_DIAMETER` | 10dp | Sama untuk semua titik salat. |
 | `IHTIYAT` | 2 menit | Parameter awal metode Kemenag; dikalibrasi di M3. |
 
 ## 4. Status verifikasi platform
@@ -260,21 +260,17 @@ Interval partitioning atas rentang hasil clip `[s,e)`, dengan preferensi ring se
 
 ```text
 sort intervals by (s, e, stableKey)
-active = minHeap(end, ring); free = sortedSet(ring); opened = 0
+active = minHeap(end, ring); free = sortedSet(0 until MAX_CALENDAR_RINGS)
 for interval in sorted:
     while active.min.end <= interval.s: free.add(active.pop.ring)
+    bila free kosong: overflow += 1 (tidak digambar, tetap di daftar); lanjut
     prev = previousRing[interval.key]
-    ring = prev bila prev ada di free
-           else free.min bila free tidak kosong
-           else opened++
-    free.remove(ring)
-    bila ring >= MAX_CALENDAR_RINGS: overflow += 1  (tidak digambar, tetap di daftar)
-    else assign ring
-    active.push(interval.e, ring)
+    ring = prev bila prev ada di free, selain itu free.min
+    free.remove(ring); assign ring; active.push(interval.e, ring)
 previousRing = hasil assign
 ```
 
-Memilih ring bebas mana pun tetap menghasilkan jumlah ring minimum (= puncak concurrency), karena ring baru hanya dibuka saat semua ring yang sudah ada sedang aktif. Event bisa pindah ke ring yang lebih luar bila ring sebelumnya belum dibuka pada frame baru; perpindahan ini tidak dianimasikan.
+Semua ring 0..max−1 dianggap tersedia sejak awal (ruangnya memang dicadangkan). Akibatnya event yang sedang berjalan selalu bisa tetap di ring sebelumnya selama ring itu bebas, dan overflow hanya terjadi bila lebih dari `MAX_CALENDAR_RINGS` event berjalan bersamaan. Konsekuensinya, nomor ring yang dipakai tidak selalu serapat mungkin (misalnya event tunggal tetap di ring 1 setelah tetangganya selesai); ini dipilih demi stabilitas visual.
 
 Radius: `r(i) = rRing0 - i*(RING_STROKE + RING_GAP)`, dengan ring 0 paling luar. Karena ruang untuk `MAX_CALENDAR_RINGS` selalu dicadangkan, angka jam dan teks tidak bergeser dan tidak perlu kompresi dinamis. Edge all-day berada di luar ring 0. Titik salat berada di radius ring 0, sehingga posisinya tetap.
 
@@ -338,7 +334,7 @@ Urutan draw belakang → depan:
 | Jarum detik | Ada di RenderPlan aplikasi, tidak ada di wallpaper/widget. |
 | `nextBoundary` | Menit berikutnya, atau lebih awal bila ada event berakhir / titik salat kedaluwarsa. |
 
-Property tests: semua busur dalam horizon; s<e; tidak ada overlap pada ring sama; ring < `MAX_CALENDAR_RINGS` atau overflow; jumlah ring = puncak concurrency (dibatasi max); hasil deterministik. Satu set screenshot test dengan FakeClock di density Y400 untuk seam jarum, fade, layer, dan ukuran titik.
+Property tests: semua busur dalam horizon; s<e; tidak ada overlap pada ring sama; ring < `MAX_CALENDAR_RINGS` atau overflow; overflow hanya bila concurrency > max; hasil deterministik. Satu set screenshot test dengan FakeClock di density Y400 untuk seam jarum, fade, layer, dan ukuran titik.
 
 ### Jadwal salat dan lokasi
 

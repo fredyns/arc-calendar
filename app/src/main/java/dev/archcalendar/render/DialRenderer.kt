@@ -1,0 +1,225 @@
+package dev.archcalendar.render
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.SweepGradient
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
+import dev.archcalendar.domain.AgendaMarker
+import dev.archcalendar.domain.DialConfig
+import dev.archcalendar.domain.RenderPlan
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Renderer Canvas bersama (rencana bagian 10). Tidak melakukan I/O. */
+class DialRenderer(private val density: Float, private val config: DialConfig = DialConfig()) {
+
+    private val dialFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0x26FFFFFF
+    }
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.BUTT
+    }
+    private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRAYER_GREEN }
+    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val handPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val secondPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFE5262B.toInt()
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val mutedPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3FFFFFF.toInt() }
+    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+    }
+
+    private val oval = RectF()
+    private val matrix = Matrix()
+    private var maskShader: SweepGradient? = null
+    private var maskCenter = Float.NaN to Float.NaN
+
+    fun draw(canvas: Canvas, plan: RenderPlan, cx: Float, cy: Float, radius: Float, showSecondHand: Boolean) {
+        val dp = density
+        val edgeStroke = config.edgeStrokeDp * dp
+        val ringStroke = config.ringStrokeDp * dp
+        val ringGap = config.ringGapDp * dp
+        val dotRadius = config.dotDiameterDp * dp / 2f
+
+        val rEdge = radius - edgeStroke
+        val rRing0 = rEdge - dotRadius - 2 * dp
+        fun ringRadius(i: Int) = rRing0 - i * (ringStroke + ringGap)
+        val rInner = ringRadius(config.maxCalendarRings - 1) - ringStroke / 2f - 4 * dp
+
+        // 1. Dasar dial.
+        canvas.drawCircle(cx, cy, rEdge, dialFill)
+
+        // 2. Teks di dalam dial: daftar agenda dan tanggal.
+        val numberSize = rInner * 0.2f
+        val rNumbers = rInner - numberSize * 0.85f
+        drawAgenda(canvas, plan, cx, cy, rNumbers)
+        drawDate(canvas, plan, cx, cy, rNumbers)
+
+        // 3. Tick dan angka 1-12.
+        tickPaint.strokeWidth = 1.5f * dp
+        numberPaint.textSize = numberSize
+        val tickOuter = rInner
+        val tickInner = rInner - rInner * 0.05f
+        val numberBaseline = (numberPaint.descent() + numberPaint.ascent()) / 2f
+        for (h in 1..12) {
+            val a = Math.toRadians(h * 30.0 - 90.0)
+            val ca = cos(a).toFloat()
+            val sa = sin(a).toFloat()
+            if (h % 3 != 0) {
+                canvas.drawLine(cx + ca * tickInner, cy + sa * tickInner, cx + ca * tickOuter, cy + sa * tickOuter, tickPaint)
+            }
+            canvas.drawText(h.toString(), cx + ca * rNumbers, cy + sa * rNumbers - numberBaseline, numberPaint)
+        }
+
+        // 4. Jarum.
+        drawHand(canvas, cx, cy, plan.hourAngle, rNumbers * 0.55f, 0f, 5f * dp, handPaint)
+        drawHand(canvas, cx, cy, plan.minuteAngle, rNumbers * 0.92f, 0f, 3.5f * dp, handPaint)
+        if (showSecondHand) {
+            drawHand(canvas, cx, cy, plan.secondAngle, rNumbers * 0.98f, rNumbers * 0.18f, 1.5f * dp, secondPaint)
+        }
+        canvas.drawCircle(cx, cy, 5f * dp, handPaint)
+        if (showSecondHand) canvas.drawCircle(cx, cy, 2f * dp, secondPaint)
+
+        // 5. Rim halus dan edge all-day (alpha tetap).
+        rimPaint.strokeWidth = edgeStroke
+        canvas.drawCircle(cx, cy, rEdge, rimPaint)
+        plan.allDayEdgeColor?.let {
+            edgePaint.color = it or 0xFF000000.toInt()
+            edgePaint.strokeWidth = edgeStroke * 1.5f
+            canvas.drawCircle(cx, cy, rEdge, edgePaint)
+        }
+
+        // 6. Busur kalender dalam layer, lalu mask SweepGradient (1 s.d. +6h, 0 di +12h).
+        if (plan.arcs.isNotEmpty()) {
+            val layer = canvas.saveLayer(cx - radius, cy - radius, cx + radius, cy + radius, null)
+            arcPaint.strokeWidth = ringStroke
+            for (arc in plan.arcs) {
+                val r = ringRadius(arc.ring)
+                oval.set(cx - r, cy - r, cx + r, cy + r)
+                arcPaint.color = arc.color or 0xFF000000.toInt()
+                canvas.drawArc(oval, arc.startAngle, arc.sweepAngle, false, arcPaint)
+            }
+            maskPaint.shader = mask(cx, cy).also {
+                matrix.setRotate(plan.nowAngle, cx, cy)
+                it.setLocalMatrix(matrix)
+            }
+            canvas.drawCircle(cx, cy, radius, maskPaint)
+            canvas.restoreToCount(layer)
+        }
+
+        // 7. Titik salat di atas semuanya; alpha per titik.
+        for (dot in plan.dots) {
+            val a = Math.toRadians(dot.angle.toDouble())
+            dotPaint.alpha = (dot.alpha * 255).toInt().coerceIn(0, 255)
+            canvas.drawCircle(cx + cos(a).toFloat() * rRing0, cy + sin(a).toFloat() * rRing0, dotRadius, dotPaint)
+        }
+    }
+
+    private fun mask(cx: Float, cy: Float): SweepGradient {
+        maskShader?.let { if (maskCenter == (cx to cy)) return it }
+        return SweepGradient(
+            cx, cy,
+            intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0x00000000),
+            floatArrayOf(0f, 0.5f, 1f),
+        ).also {
+            maskShader = it
+            maskCenter = cx to cy
+        }
+    }
+
+    private fun drawHand(canvas: Canvas, cx: Float, cy: Float, angle: Float, length: Float, tail: Float, width: Float, paint: Paint) {
+        val a = Math.toRadians(angle.toDouble())
+        val ca = cos(a).toFloat()
+        val sa = sin(a).toFloat()
+        paint.strokeWidth = width
+        canvas.drawLine(cx - ca * tail, cy - sa * tail, cx + ca * length, cy + sa * length, paint)
+    }
+
+    private fun drawAgenda(canvas: Canvas, plan: RenderPlan, cx: Float, cy: Float, rNumbers: Float) {
+        if (plan.agendaRows.isEmpty()) return
+        val size = rNumbers * 0.105f
+        textPaint.textSize = size
+        mutedPaint.textSize = size * 0.9f
+        val lineHeight = size * 1.45f
+        val left = cx - rNumbers * 0.5f
+        val textLeft = left + size * 1.2f
+        val maxWidth = rNumbers * 1.15f - size * 1.2f
+        var y = cy - rNumbers * 0.62f
+        for (row in plan.agendaRows) {
+            drawMarker(canvas, row.marker, row.color, left + size * 0.4f, y - size * 0.35f, size * 0.32f)
+            val label = buildString {
+                append(row.timeLabel)
+                row.title?.takeIf { it.isNotBlank() }?.let { append("  ").append(it) }
+            }
+            val shown = TextUtils.ellipsize(label, textPaint, maxWidth, TextUtils.TruncateAt.END)
+            canvas.drawText(shown, 0, shown.length, textLeft, y, textPaint)
+            y += lineHeight
+        }
+        if (plan.agendaMoreCount > 0) {
+            canvas.drawText("+${plan.agendaMoreCount} lainnya…", textLeft, y, mutedPaint)
+        }
+    }
+
+    private fun drawMarker(canvas: Canvas, marker: AgendaMarker, color: Int, x: Float, y: Float, r: Float) {
+        markerPaint.color = color or 0xFF000000.toInt()
+        markerPaint.strokeWidth = r * 0.45f
+        when (marker) {
+            AgendaMarker.ALL_DAY -> {
+                markerPaint.style = Paint.Style.STROKE
+                canvas.drawRect(x - r, y - r, x + r, y + r, markerPaint)
+            }
+            AgendaMarker.CURRENT -> {
+                markerPaint.style = Paint.Style.FILL
+                canvas.drawCircle(x, y, r * 1.1f, markerPaint)
+            }
+            AgendaMarker.FUTURE -> {
+                markerPaint.style = Paint.Style.STROKE
+                canvas.drawCircle(x, y, r, markerPaint)
+            }
+        }
+    }
+
+    private fun drawDate(canvas: Canvas, plan: RenderPlan, cx: Float, cy: Float, rNumbers: Float) {
+        datePaint.textSize = rNumbers * 0.13f
+        val lines = plan.dateLabel.split('\n')
+        var y = cy + rNumbers * 0.42f
+        for (line in lines) {
+            canvas.drawText(line, cx, y, datePaint)
+            y += datePaint.textSize * 1.25f
+        }
+    }
+
+    companion object {
+        const val PRAYER_GREEN = 0xFF2EE05A.toInt()
+    }
+}
