@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.TextView
+import dev.archcalendar.data.CalendarAccounts
 import dev.archcalendar.data.CalendarSource
 import dev.archcalendar.data.LocationSource
 import dev.archcalendar.domain.DialConfig
@@ -43,6 +44,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var calendarSource: CalendarSource
     private lateinit var locationSource: LocationSource
+    private lateinit var calendarAccounts: CalendarAccounts
+    private lateinit var accountsPanel: AccountsPanel
 
     private var calendarResult = CalendarSource.Result(emptyList(), emptyList(), granted = false)
     private var prayers: List<PrayerTime> = emptyList()
@@ -67,6 +70,16 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         calendarSource = CalendarSource(this)
         locationSource = LocationSource(this, config)
+        calendarAccounts = CalendarAccounts(this)
+        accountsPanel = AccountsPanel(
+            activity = this,
+            accounts = calendarAccounts,
+            io = io,
+            hasCalendarPermission = calendarSource::hasPermission,
+            hasLocationPermission = locationSource::hasPermission,
+            requestPermissions = ::requestPermissionsOrOpenSettings,
+            onSelectionChanged = ::reloadCalendar,
+        )
 
         clockView = ClockView(this)
         status = TextView(this).apply {
@@ -74,7 +87,7 @@ class MainActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setOnClickListener { onStatusClicked() }
+            setOnClickListener { accountsPanel.show() }
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -95,7 +108,8 @@ class MainActivity : Activity() {
         setContentView(root)
 
         clockView.onTick = ::onTick
-        requestMissingPermissions()
+        // Hanya diminta otomatis sekali; berikutnya lewat panel "Akun & kalender".
+        if (!askedBefore()) requestMissingPermissions()
     }
 
     override fun onResume() {
@@ -106,6 +120,10 @@ class MainActivity : Activity() {
             contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, calendarObserver)
         }
         locationSource.refresh { changed -> if (changed) recomputePrayers() else updateStatus() }
+        if (calendarSource.hasPermission()) {
+            io.execute { calendarAccounts.syncOnOpen(calendarAccounts.load(), OPEN_SYNC_INTERVAL_MS) }
+        }
+        accountsPanel.refreshIfShowing()
         clockView.start()
     }
 
@@ -129,6 +147,7 @@ class MainActivity : Activity() {
         }
         reloadCalendar()
         locationSource.refresh { changed -> if (changed) recomputePrayers() else updateStatus() }
+        accountsPanel.refreshIfShowing()
     }
 
     /** Dipanggil tiap detik: ganti tanggal/zona, dan cek lokasi bila salat berikutnya < 30 menit. */
@@ -159,10 +178,15 @@ class MainActivity : Activity() {
     private fun reloadCalendar() {
         val now = Instant.now()
         io.execute {
-            val result = calendarSource.load(now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(2)))
+            val result = calendarSource.load(
+                now.minus(Duration.ofDays(1)),
+                now.plus(Duration.ofDays(2)),
+                calendarAccounts.selectedCalendarIds,
+            )
             main.post {
                 calendarResult = result
                 pushData()
+                accountsPanel.refreshIfShowing()
             }
         }
     }
@@ -184,11 +208,10 @@ class MainActivity : Activity() {
         } else {
             "Kalender belum diizinkan"
         }
-        val hint = if (!calendarResult.granted || !locationSource.hasPermission()) " · ketuk untuk izinkan" else ""
-        status.text = "$location · $calendar$hint"
+        status.text = "$location · $calendar · Akun & kalender ›"
     }
 
-    private fun onStatusClicked() {
+    private fun requestPermissionsOrOpenSettings() {
         val missing = missingPermissions()
         if (missing.isEmpty()) return
         val canAsk = missing.any { shouldShowRequestPermissionRationale(it) }
@@ -216,4 +239,8 @@ class MainActivity : Activity() {
     private fun askedBefore() = getPreferences(MODE_PRIVATE).getBoolean("asked", false)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
+    }
 }

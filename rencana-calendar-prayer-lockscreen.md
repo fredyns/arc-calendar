@@ -202,6 +202,17 @@ Query `CalendarContract.Instances` untuk rentang waktu terbatas agar recurrence 
 
 Query IO async. ContentObserver memicu refresh dengan debounce; refresh juga saat engine terlihat, tanggal/zona/waktu berubah, dan izin/pilihan kalender berubah. Query ulang tiap 5 menit saat terlihat; filtering domain selalu memakai horizon persis 12 jam.
 
+### Akun Google dan sinkronisasi
+
+Login dan sinkronisasi kalender Google memakai akun bawaan Android, bukan Google Calendar API langsung. Aplikasi tidak menyimpan kata sandi atau token, tidak butuh Google Cloud Console, dan tetap tanpa izin INTERNET.
+
+- Panel "Akun & kalender" (ketuk baris status di bawah dial) menampilkan akun yang punya kalender di perangkat, dikelompokkan dari tabel `Calendars`, sehingga tidak perlu `GET_ACCOUNTS`.
+- "Tambah akun Google" membuka `Settings.ACTION_ADD_ACCOUNT` dengan tipe `com.google`; login dikerjakan layar Google milik sistem. Kalender akun baru muncul setelah sync pertama.
+- "Sinkronkan sekarang" memanggil `ContentResolver.requestSync` dengan `SYNC_EXTRAS_MANUAL` + `EXPEDITED`. Saat aplikasi dibuka, sync biasa diminta untuk akun Google yang auto-sync kalendernya aktif, maksimal sekali per 15 menit.
+- Status "sync otomatis aktif/mati" dan "menyinkronkan…" dibaca dengan izin normal `READ_SYNC_SETTINGS` dan `READ_SYNC_STATS`. Bila auto-sync mati, tombol membuka pengaturan sync sistem; aplikasi tidak mengubah pengaturan itu sendiri.
+- Kalender yang ditampilkan dapat dipilih per kalender. Sebelum diatur, semua kalender yang visible dipakai; setelah diatur, filter memakai `CALENDAR_ID`.
+- Data yang selesai disinkronkan masuk lewat ContentObserver yang sudah ada.
+
 All-day dinormalisasi dari tanggal UTC provider menjadi LocalDate dengan akhir eksklusif; jangan dianggap event 00:00 lokal. Verifikasi representasi provider di perangkat. [Calendar event columns](https://developer.android.com/reference/android/provider/CalendarContract.EventsColumns)
 
 Snapshot kalender hanya di memori; tidak disimpan ke disk. Sebelum unlock pertama setelah reboot, tampilkan jam dan salat saja (lokasi perhitungan disimpan di device-protected storage bila perlu, karena bukan data agenda); agenda dimuat setelah pengguna membuka kunci.
@@ -309,7 +320,7 @@ Urutan draw belakang → depan:
 
 ## 12. Izin, privasi, dan performa
 
-- Runtime permission: `READ_CALENDAR` opsional, `ACCESS_COARSE_LOCATION` opsional, `ACCESS_BACKGROUND_LOCATION` hanya bila jalur 2 di bagian 7 dipilih. Tidak ada INTERNET, sensor, overlay, accessibility, notifikasi, atau exact alarm.
+- Runtime permission: `READ_CALENDAR` opsional, `ACCESS_COARSE_LOCATION` opsional (diminta otomatis hanya saat pertama dibuka; berikutnya lewat panel), `ACCESS_BACKGROUND_LOCATION` hanya bila jalur 2 di bagian 7 dipilih. Izin normal tambahan: `READ_SYNC_SETTINGS`, `READ_SYNC_STATS`. Tidak ada INTERNET, sensor, overlay, accessibility, notifikasi, atau exact alarm.
 - Tidak ada wake lock permanen, foreground service, atau WorkManager untuk jam.
 - Jangan log judul/lokasi agenda, koordinat, atau respons kalender mentah. Status diagnostik memakai jumlah dan kode error.
 - Target performa: p95 draw ≤16ms di Y400 dengan 4 ring penuh, lima titik, dan teks; tidak ada I/O di render thread. Cache objek Paint, Path, dan layout teks.
