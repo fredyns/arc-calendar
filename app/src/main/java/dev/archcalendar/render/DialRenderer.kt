@@ -78,16 +78,10 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
     /** Panjang (dari pusat), ekor, dan tebal jarum dalam px. */
     data class HandSpec(val length: Float, val tail: Float, val width: Float)
 
-    private fun innerRadius(radius: Float): Float {
-        val dp = density
-        val rEdge = radius - config.edgeStrokeDp * dp
-        val rRing0 = rEdge - config.dotDiameterDp * dp / 2f - 2 * dp
-        val ringStroke = config.ringStrokeDp * dp
-        val rLastRing = rRing0 - (config.maxCalendarRings - 1) * (ringStroke + config.ringGapDp * dp)
-        return rLastRing - ringStroke / 2f - 4 * dp
-    }
+    /** Tepi luar tick: dial angka seukuran jam, tepat di dalam rim (busur kalender ada di bawahnya). */
+    private fun innerRadius(radius: Float) = radius - config.edgeStrokeDp * density - 3 * density
 
-    private fun numbersRadius(rInner: Float) = rInner - rInner * 0.2f * 0.85f
+    private fun numbersRadius(rInner: Float) = rInner - rInner * NUMBER_SIZE * 0.85f
 
     fun hourHand(radius: Float) = HandSpec(numbersRadius(innerRadius(radius)) * 0.55f, 0f, 5f * density)
 
@@ -98,8 +92,9 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         drawHand(canvas, cx, cy, angle, spec.length, spec.tail, spec.width, handPaint)
 
     /**
-     * [layer] memisahkan dial untuk widget: [DialLayer.UNDER_HANDS] (dasar, teks, tick, angka) di bawah
-     * jarum sistem, [DialLayer.OVER_HANDS] (tutup pusat, rim, busur, titik) di atasnya.
+     * Urutan: dasar → busur kalender → rim/edge → teks → tick dan angka → jarum → tutup pusat → titik salat.
+     * [layer] memisahkan dial untuk widget: [DialLayer.UNDER_HANDS] (sampai tick dan angka) di bawah
+     * jarum sistem, [DialLayer.OVER_HANDS] (tutup pusat dan titik salat) di atasnya.
      */
     fun draw(
         canvas: Canvas,
@@ -126,15 +121,42 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             // 1. Dasar dial.
             canvas.drawCircle(cx, cy, rEdge, dialFill)
 
-            // 2. Teks di dalam dial: daftar agenda dan tanggal.
-            val numberSize = rInner * 0.2f
+            // 2. Busur kalender paling bawah (di bawah tick dan angka), lalu mask SweepGradient
+            //    (1 s.d. +6h, 0 di +12h).
+            if (plan.arcs.isNotEmpty()) {
+                val saved = canvas.saveLayer(cx - radius, cy - radius, cx + radius, cy + radius, null)
+                arcPaint.strokeWidth = ringStroke
+                for (arc in plan.arcs) {
+                    val r = ringRadius(arc.ring)
+                    oval.set(cx - r, cy - r, cx + r, cy + r)
+                    arcPaint.color = arc.color or 0xFF000000.toInt()
+                    canvas.drawArc(oval, arc.startAngle, arc.sweepAngle, false, arcPaint)
+                }
+                maskPaint.shader = mask(cx, cy).also {
+                    matrix.setRotate(plan.nowAngle, cx, cy)
+                    it.setLocalMatrix(matrix)
+                }
+                canvas.drawCircle(cx, cy, radius, maskPaint)
+                canvas.restoreToCount(saved)
+            }
+
+            // 3. Rim halus dan edge all-day (alpha tetap).
+            rimPaint.strokeWidth = edgeStroke
+            canvas.drawCircle(cx, cy, rEdge, rimPaint)
+            plan.allDayEdgeColor?.let {
+                edgePaint.color = it or 0xFF000000.toInt()
+                edgePaint.strokeWidth = edgeStroke * 1.5f
+                canvas.drawCircle(cx, cy, rEdge, edgePaint)
+            }
+
+            // 4. Teks di dalam dial: daftar agenda dan tanggal.
             drawAgenda(canvas, plan, cx, cy, rNumbers)
             drawDate(canvas, plan, cx, cy, rNumbers)
 
-            // 3. Tick menit (abu-abu), tick jam di 12 posisi, dan angka 1-12.
+            // 5. Dial angka seukuran jam, di atas busur: tick menit (abu-abu), tick jam, dan angka 1-12.
             tickPaint.strokeWidth = 1.5f * dp
             minuteTickPaint.strokeWidth = 1f * dp
-            numberPaint.textSize = numberSize
+            numberPaint.textSize = rInner * NUMBER_SIZE
             val tickOuter = rInner
             val tickInner = rInner - rInner * 0.05f
             val minuteTickInner = rInner - rInner * 0.025f
@@ -158,7 +180,7 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             }
         }
 
-        // 4. Jarum (hanya mode ALL; di widget jarum digerakkan AnalogClock sistem).
+        // 6. Jarum (hanya mode ALL; di widget jarum digerakkan AnalogClock sistem).
         if (layer == DialLayer.ALL) {
             drawHand(canvas, cx, cy, plan.hourAngle, hourHand(radius))
             drawHand(canvas, cx, cy, plan.minuteAngle, minuteHand(radius))
@@ -170,34 +192,7 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         canvas.drawCircle(cx, cy, 5f * dp, handPaint)
         if (showSecondHand) canvas.drawCircle(cx, cy, 2f * dp, secondPaint)
 
-        // 5. Rim halus dan edge all-day (alpha tetap).
-        rimPaint.strokeWidth = edgeStroke
-        canvas.drawCircle(cx, cy, rEdge, rimPaint)
-        plan.allDayEdgeColor?.let {
-            edgePaint.color = it or 0xFF000000.toInt()
-            edgePaint.strokeWidth = edgeStroke * 1.5f
-            canvas.drawCircle(cx, cy, rEdge, edgePaint)
-        }
-
-        // 6. Busur kalender dalam layer, lalu mask SweepGradient (1 s.d. +6h, 0 di +12h).
-        if (plan.arcs.isNotEmpty()) {
-            val layer = canvas.saveLayer(cx - radius, cy - radius, cx + radius, cy + radius, null)
-            arcPaint.strokeWidth = ringStroke
-            for (arc in plan.arcs) {
-                val r = ringRadius(arc.ring)
-                oval.set(cx - r, cy - r, cx + r, cy + r)
-                arcPaint.color = arc.color or 0xFF000000.toInt()
-                canvas.drawArc(oval, arc.startAngle, arc.sweepAngle, false, arcPaint)
-            }
-            maskPaint.shader = mask(cx, cy).also {
-                matrix.setRotate(plan.nowAngle, cx, cy)
-                it.setLocalMatrix(matrix)
-            }
-            canvas.drawCircle(cx, cy, radius, maskPaint)
-            canvas.restoreToCount(layer)
-        }
-
-        // 7. Titik salat di atas semuanya; alpha per titik.
+        // 7. Titik salat di atas semuanya (boleh menutupi tick dan angka); alpha per titik.
         for (dot in plan.dots) {
             val a = Math.toRadians(dot.angle.toDouble())
             val alpha = (dot.alpha * 255).toInt().coerceIn(0, 255)
@@ -286,6 +281,8 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
 
     companion object {
         const val PRAYER_GREEN = 0xFF2EE05A.toInt()
+        /** Tinggi angka jam relatif terhadap jari-jari dial angka. */
+        private const val NUMBER_SIZE = 0.2f
         const val AGENDA_TEXT = 0xFFCFCFCF.toInt()
     }
 }

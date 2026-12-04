@@ -35,8 +35,9 @@ import kotlin.math.ceil
 /**
  * Widget layar utama (rencana bagian 11): dial tanpa jarum detik.
  *
- * Lapisan: bitmap bawah (dasar, teks, tick, angka) dipasang sebagai dial `AnalogClock`, jarum jam dan
- * menit digerakkan sistem sehingga selalu tepat, lalu bitmap atas (busur, titik salat, rim) di ImageView.
+ * Lapisan: bitmap bawah (dasar, busur kalender, rim, teks, tick, angka) dipasang sebagai dial `AnalogClock`,
+ * jarum jam dan menit digerakkan sistem sehingga selalu tepat, lalu bitmap atas (tutup pusat, titik salat)
+ * di ImageView.
  * Bitmap diperbarui di batas berikutnya (event, salat, tanggal) atau tiap 5 menit, memakai alarm inexact
  * non-wakeup: tidak membangunkan HP saat layar mati.
  */
