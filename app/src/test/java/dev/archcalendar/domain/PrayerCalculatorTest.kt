@@ -59,6 +59,16 @@ class PrayerCalculatorTest {
     }
 
     @Test
+    fun zonePlausibility() {
+        val wib = 7 * 3600
+        assertTrue(isPlausibleForZone(GeoPoint(-6.18, 106.83), wib))
+        assertTrue(isPlausibleForZone(GeoPoint(5.55, 95.32), wib)) // Banda Aceh
+        assertTrue(isPlausibleForZone(GeoPoint(-2.53, 140.72), 9 * 3600)) // Jayapura, WIT
+        // Lokasi bawaan emulator (Mountain View) dengan zona WIB: ditolak.
+        assertTrue(!isPlausibleForZone(GeoPoint(37.42, -122.08), wib))
+    }
+
+    @Test
     fun distanceIsReasonable() {
         val jakarta = GeoPoint(-6.1754, 106.8272)
         val bogor = GeoPoint(-6.5950, 106.8166)

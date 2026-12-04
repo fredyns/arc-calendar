@@ -139,3 +139,11 @@ fun distanceKm(a: GeoPoint, b: GeoPoint): Double {
         cos(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * sin(dLon / 2) * sin(dLon / 2)
     return 2 * r * asin(minOf(1.0, kotlin.math.sqrt(h)))
 }
+
+/**
+ * Apakah lokasi masuk akal untuk zona waktu perangkat: selisih antara bujur/15 dan offset zona maksimal
+ * [toleranceHours]. Lokasi yang tidak cocok (misalnya emulator di Amerika dengan zona WIB) menghasilkan
+ * jadwal salat yang bergeser berjam-jam, jadi lebih baik diabaikan.
+ */
+fun isPlausibleForZone(point: GeoPoint, zoneOffsetSeconds: Int, toleranceHours: Double = 3.5): Boolean =
+    abs(point.lon / 15.0 - zoneOffsetSeconds / 3600.0) <= toleranceHours

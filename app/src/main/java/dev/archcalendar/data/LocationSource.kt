@@ -12,11 +12,14 @@ import android.os.Looper
 import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.GeoPoint
 import dev.archcalendar.domain.distanceKm
+import dev.archcalendar.domain.isPlausibleForZone
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Lokasi untuk perhitungan salat (rencana bagian 7). Disimpan dibulatkan 0,01°, tidak pernah dikirim ke mana pun.
- * Tanpa izin: memakai lokasi tersimpan atau Jakarta sebagai default.
+ * Tanpa izin: memakai lokasi tersimpan atau Jakarta sebagai default. Lokasi yang tidak cocok dengan zona
+ * waktu perangkat diabaikan (lihat [isPlausibleForZone]).
  */
 class LocationSource(private val context: Context, private val config: DialConfig = DialConfig()) {
 
@@ -32,10 +35,15 @@ class LocationSource(private val context: Context, private val config: DialConfi
 
     fun saved(): Saved {
         if (!prefs.contains("lat")) return Saved(JAKARTA, Source.DEFAULT)
-        return Saved(
-            GeoPoint(prefs.getFloat("lat", 0f).toDouble(), prefs.getFloat("lon", 0f).toDouble()),
-            Source.valueOf(prefs.getString("source", Source.AUTO.name)!!),
-        )
+        val point = GeoPoint(prefs.getFloat("lat", 0f).toDouble(), prefs.getFloat("lon", 0f).toDouble())
+        // Lokasi lama bisa tidak cocok lagi bila zona waktu perangkat berubah.
+        if (!matchesDeviceZone(point)) return Saved(JAKARTA, Source.DEFAULT)
+        return Saved(point, Source.valueOf(prefs.getString("source", Source.AUTO.name)!!))
+    }
+
+    private fun matchesDeviceZone(point: GeoPoint): Boolean {
+        val offset = ZoneId.systemDefault().rules.getOffset(Instant.now()).totalSeconds
+        return isPlausibleForZone(point, offset)
     }
 
     /** Waktu salat terakhir yang sudah memicu cek lokasi, agar hanya satu cek per waktu salat. */
@@ -64,6 +72,7 @@ class LocationSource(private val context: Context, private val config: DialConfi
 
     private fun store(location: Location): Boolean {
         val point = GeoPoint(round2(location.latitude), round2(location.longitude))
+        if (!matchesDeviceZone(point)) return false
         val current = saved()
         val moved = current.source != Source.AUTO ||
             distanceKm(current.point, point) > config.locationRecalcDistanceKm
