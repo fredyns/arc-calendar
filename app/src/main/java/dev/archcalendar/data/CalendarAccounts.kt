@@ -1,6 +1,7 @@
 package dev.archcalendar.data
 
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -46,13 +47,38 @@ class CalendarAccounts(private val context: Context) {
         } catch (_: SecurityException) {
             return emptyList()
         }
-        return rows.groupBy({ it.first }, { it.second })
+        val grouped = rows.groupBy({ it.first }, { it.second })
+        // Akun yang dipilih pengguna tetap tampil walau belum punya kalender (sync belum pernah jalan).
+        val chosen = chosenAccounts().filter { it !in grouped }.associateWith { emptyList<CalendarInfo>() }
+        return (grouped + chosen)
             .map { (account, calendars) -> AccountInfo(account, calendars) }
             .sortedWith(compareBy({ !it.isGoogle }, { it.account.name }))
     }
 
+    /** Akun Google yang dipilih lewat pemilih akun Android (memberi aplikasi akses melihat akun itu). */
+    fun chosenAccounts(): Set<Account> =
+        prefs.getStringSet("chosen_accounts", emptySet())!!.map { Account(it, GOOGLE_TYPE) }.toSet()
+
+    fun addChosenAccount(name: String) {
+        val names = prefs.getStringSet("chosen_accounts", emptySet())!! + name
+        prefs.edit().putStringSet("chosen_accounts", names).apply()
+    }
+
+    fun chooseAccountIntent(): Intent = AccountManager.newChooseAccountIntent(
+        null, null, arrayOf(GOOGLE_TYPE), null, null, null, null,
+    )
+
+    /**
+     * Aplikasi pihak ketiga tidak dapat menyalakan sync kalender akun Google (Android mengabaikan
+     * setIsSyncable/setSyncAutomatically untuk adapter milik aplikasi lain; terbukti di emulator API 37).
+     * Yang bisa dilakukan: buka aplikasi Google Calendar sekali, atau nyalakan "Kalender" di pengaturan akun.
+     */
+    fun googleCalendarLaunchIntent(): Intent? =
+        context.packageManager.getLaunchIntentForPackage(GOOGLE_CALENDAR_PACKAGE)
+
     fun isSyncEnabled(account: Account): Boolean =
         ContentResolver.getMasterSyncAutomatically() &&
+            ContentResolver.getIsSyncable(account, CalendarContract.AUTHORITY) > 0 &&
             ContentResolver.getSyncAutomatically(account, CalendarContract.AUTHORITY)
 
     fun isSyncing(account: Account): Boolean =
@@ -76,7 +102,7 @@ class CalendarAccounts(private val context: Context) {
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("last_open_sync", 0L) < minIntervalMillis) return
         prefs.edit().putLong("last_open_sync", now).apply()
-        accounts.filter { it.isGoogle && isSyncEnabled(it.account) }.forEach {
+        accounts.filter { it.isGoogle && runCatching { isSyncEnabled(it.account) }.getOrDefault(false) }.forEach {
             ContentResolver.requestSync(
                 it.account, CalendarContract.AUTHORITY,
                 Bundle().apply { putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true) },
@@ -84,27 +110,25 @@ class CalendarAccounts(private val context: Context) {
         }
     }
 
-    /** Kalender terpilih; null berarti belum diatur (pakai semua kalender yang visible). */
-    var selectedCalendarIds: Set<Long>?
-        get() = if (!prefs.getBoolean("configured", false)) null
-        else prefs.getStringSet("selected", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
+    /**
+     * Kalender yang disembunyikan pengguna. Disimpan sebagai daftar yang dikecualikan (bukan yang dipilih),
+     * agar kalender baru, misalnya setelah akun Google pertama kali tersinkron, langsung tampil.
+     */
+    var hiddenCalendarIds: Set<Long>
+        get() = prefs.getStringSet("hidden", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
         set(value) {
-            prefs.edit().apply {
-                if (value == null) {
-                    remove("selected").putBoolean("configured", false)
-                } else {
-                    putStringSet("selected", value.map { it.toString() }.toSet()).putBoolean("configured", true)
-                }
-            }.apply()
+            prefs.edit()
+                .putStringSet("hidden", value.map { it.toString() }.toSet())
+                .remove("selected")
+                .remove("configured")
+                .apply()
         }
-
-    fun addGoogleAccountIntent(): Intent =
-        Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf(GOOGLE_TYPE))
 
     fun syncSettingsIntent(): Intent =
         Intent(Settings.ACTION_SYNC_SETTINGS).putExtra(Settings.EXTRA_AUTHORITIES, arrayOf(CalendarContract.AUTHORITY))
 
     companion object {
         const val GOOGLE_TYPE = "com.google"
+        const val GOOGLE_CALENDAR_PACKAGE = "com.google.android.calendar"
     }
 }

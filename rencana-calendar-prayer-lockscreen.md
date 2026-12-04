@@ -206,11 +206,12 @@ Query IO async. ContentObserver memicu refresh dengan debounce; refresh juga saa
 
 Login dan sinkronisasi kalender Google memakai akun bawaan Android, bukan Google Calendar API langsung. Aplikasi tidak menyimpan kata sandi atau token, tidak butuh Google Cloud Console, dan tetap tanpa izin INTERNET.
 
-- Panel "Akun & kalender" (ketuk baris status di bawah dial) menampilkan akun yang punya kalender di perangkat, dikelompokkan dari tabel `Calendars`, sehingga tidak perlu `GET_ACCOUNTS`.
-- "Tambah akun Google" membuka `Settings.ACTION_ADD_ACCOUNT` dengan tipe `com.google`; login dikerjakan layar Google milik sistem. Kalender akun baru muncul setelah sync pertama.
+- Panel "Akun & kalender" (ketuk baris status di bawah dial) menampilkan akun yang punya kalender di perangkat (tabel `Calendars`) ditambah akun Google yang dipilih pengguna, sehingga tidak perlu `GET_ACCOUNTS`.
+- "Hubungkan akun Google" membuka pemilih akun Android (`AccountManager.newChooseAccountIntent`, tipe `com.google`). Pemilih ini juga menyediakan "Tambah akun", dan login dikerjakan layar Google milik sistem. Memilih akun memberi aplikasi akses melihat akun itu, sehingga akun tampil walau kalendernya belum pernah tersinkron.
+- Batasan terverifikasi di emulator API 37: aplikasi pihak ketiga tidak dapat menyalakan sync kalender akun Google. `setIsSyncable`/`setSyncAutomatically` diabaikan (status tetap tidak aktif), sehingga upaya itu tidak dipakai. Bila sync kalender akun belum aktif, panel menjelaskan langkahnya dan menyediakan tombol ke pengaturan sync serta "Buka Google Calendar" (aplikasi itu menyiapkan sync kalender saat pertama dibuka). Pada HP tanpa aplikasi/adapter Google Calendar, kalender Google tidak tersedia lewat Calendar Provider.
 - "Sinkronkan sekarang" memanggil `ContentResolver.requestSync` dengan `SYNC_EXTRAS_MANUAL` + `EXPEDITED`. Saat aplikasi dibuka, sync biasa diminta untuk akun Google yang auto-sync kalendernya aktif, maksimal sekali per 15 menit.
 - Status "sync otomatis aktif/mati" dan "menyinkronkan…" dibaca dengan izin normal `READ_SYNC_SETTINGS` dan `READ_SYNC_STATS`. Bila auto-sync mati, tombol membuka pengaturan sync sistem; aplikasi tidak mengubah pengaturan itu sendiri.
-- Kalender yang ditampilkan dapat dipilih per kalender. Sebelum diatur, semua kalender yang visible dipakai; setelah diatur, filter memakai `CALENDAR_ID`.
+- Kalender yang ditampilkan dapat dipilih per kalender. Yang disimpan adalah daftar kalender yang disembunyikan (`CALENDAR_ID NOT IN …`), sehingga kalender baru, misalnya setelah akun Google tersinkron pertama kali, langsung tampil tanpa perlu dicentang.
 - Data yang selesai disinkronkan masuk lewat ContentObserver yang sudah ada.
 
 All-day dinormalisasi dari tanggal UTC provider menjadi LocalDate dengan akhir eksklusif; jangan dianggap event 00:00 lokal. Verifikasi representasi provider di perangkat. [Calendar event columns](https://developer.android.com/reference/android/provider/CalendarContract.EventsColumns)

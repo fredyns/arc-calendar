@@ -18,8 +18,8 @@ class CalendarSource(private val context: Context) {
     fun hasPermission() =
         context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    /** [calendarIds] null = semua kalender yang visible; set kosong = tidak ada kalender. */
-    fun load(from: Instant, to: Instant, calendarIds: Set<Long>? = null): Result {
+    /** Memuat semua kalender di perangkat kecuali [hiddenCalendarIds] (diatur di panel Akun & kalender). */
+    fun load(from: Instant, to: Instant, hiddenCalendarIds: Set<Long> = emptySet()): Result {
         if (!hasPermission()) return Result(emptyList(), emptyList(), granted = false)
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from.toEpochMilli())
@@ -33,13 +33,12 @@ class CalendarSource(private val context: Context) {
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.DISPLAY_COLOR,
         )
-        if (calendarIds != null && calendarIds.isEmpty()) return Result(emptyList(), emptyList(), granted = true)
-        val calendarFilter = if (calendarIds == null) {
-            "${CalendarContract.Instances.VISIBLE} = 1"
+        val calendarFilter = if (hiddenCalendarIds.isEmpty()) {
+            ""
         } else {
-            "${CalendarContract.Instances.CALENDAR_ID} IN (${calendarIds.joinToString(",")})"
+            "${CalendarContract.Instances.CALENDAR_ID} NOT IN (${hiddenCalendarIds.joinToString(",")}) AND "
         }
-        val selection = "$calendarFilter AND " +
+        val selection = calendarFilter +
             "(${CalendarContract.Instances.STATUS} IS NULL OR " +
             "${CalendarContract.Instances.STATUS} != ${CalendarContract.Events.STATUS_CANCELED})"
 

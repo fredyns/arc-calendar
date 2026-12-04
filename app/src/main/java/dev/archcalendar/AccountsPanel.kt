@@ -1,5 +1,6 @@
 package dev.archcalendar
 
+import android.accounts.Account
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
@@ -31,6 +32,7 @@ class AccountsPanel(
     private val hasCalendarPermission: () -> Boolean,
     private val hasLocationPermission: () -> Boolean,
     private val requestPermissions: () -> Unit,
+    private val chooseAccount: () -> Unit,
     private val onSelectionChanged: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -49,11 +51,21 @@ class AccountsPanel(
         dialog = AlertDialog.Builder(activity)
             .setTitle("Akun & kalender")
             .setView(ScrollView(activity).apply { addView(list) })
-            .setNeutralButton("Tambah akun Google") { _, _ -> openAddAccount() }
+            .setNeutralButton("Hubungkan akun Google", null)
             .setPositiveButton("Selesai", null)
             .setOnDismissListener { stopListening() }
             .show()
+        // Tombol netral tidak menutup panel; akun yang dipilih langsung tampil di panel.
+        dialog?.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { chooseAccount() }
         startListening()
+        reload()
+    }
+
+    /** Dipanggil Activity setelah pengguna memilih akun di pemilih akun Android. */
+    fun onAccountChosen(name: String) {
+        accounts.addChosenAccount(name)
+        val account = Account(name, CalendarAccounts.GOOGLE_TYPE)
+        if (runCatching { accounts.isSyncEnabled(account) }.getOrDefault(false)) accounts.syncNow(account)
         reload()
     }
 
@@ -87,11 +99,11 @@ class AccountsPanel(
         }
 
         if (data.none { it.isGoogle }) {
-            list.addView(text("Belum ada akun Google yang menyinkronkan kalender di HP ini. " +
-                "Ketuk \"Tambah akun Google\" untuk login; kalender muncul setelah sync pertama."))
+            list.addView(text("Belum ada akun Google yang terhubung. Ketuk \"Hubungkan akun Google\" " +
+                "untuk memilih akun yang sudah login di HP, atau menambah akun baru."))
         }
 
-        val selected = accounts.selectedCalendarIds
+        val hidden = accounts.hiddenCalendarIds
         for (info in data) {
             val syncing = runCatching { accounts.isSyncing(info.account) }.getOrDefault(false)
             val enabled = runCatching { accounts.isSyncEnabled(info.account) }.getOrDefault(false)
@@ -108,20 +120,38 @@ class AccountsPanel(
 
             if (info.isGoogle) {
                 val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-                row.addView(button(if (syncing) "Menyinkronkan…" else "Sinkronkan sekarang") {
-                    accounts.syncNow(info.account)
-                    reload()
-                }.apply { isEnabled = !syncing })
-                if (!enabled) {
+                if (enabled) {
+                    row.addView(button(if (syncing) "Menyinkronkan…" else "Sinkronkan sekarang") {
+                        accounts.syncNow(info.account)
+                        reload()
+                    }.apply { isEnabled = !syncing })
+                } else {
                     row.addView(button("Pengaturan sync") { open(accounts.syncSettingsIntent()) })
+                    accounts.googleCalendarLaunchIntent()?.let { launch ->
+                        row.addView(button("Buka Google Calendar") { open(launch) })
+                    }
                 }
                 list.addView(row)
+                if (!enabled) {
+                    list.addView(text(
+                        "Sync kalender akun ini belum aktif, dan aplikasi lain tidak diizinkan Android " +
+                            "menyalakannya. Nyalakan \"Kalender\" di Pengaturan › Akun › Google › Sinkronisasi akun, " +
+                            "atau buka aplikasi Google Calendar sekali agar sync kalender disiapkan.",
+                        muted = true,
+                    ))
+                }
+                if (info.calendars.isEmpty()) {
+                    list.addView(text(
+                        if (syncing) "Mengambil daftar kalender…" else "Belum ada kalender; menunggu sync pertama.",
+                        muted = true,
+                    ))
+                }
             }
 
             for (cal in info.calendars) {
                 list.addView(CheckBox(activity).apply {
                     text = cal.name
-                    isChecked = selected?.contains(cal.id) ?: true
+                    isChecked = cal.id !in hidden
                     buttonTintList = ColorStateList.valueOf(cal.color or 0xFF000000.toInt())
                     setOnCheckedChangeListener { _, _ -> saveSelection() }
                     tag = cal.id
@@ -132,13 +162,13 @@ class AccountsPanel(
 
     private fun saveSelection() {
         val list = container ?: return
-        val ids = (0 until list.childCount)
+        val hidden = (0 until list.childCount)
             .map { list.getChildAt(it) }
             .filterIsInstance<CheckBox>()
-            .filter { it.isChecked }
+            .filter { !it.isChecked }
             .map { it.tag as Long }
             .toSet()
-        accounts.selectedCalendarIds = ids
+        accounts.hiddenCalendarIds = hidden
         onSelectionChanged()
     }
 
@@ -151,8 +181,6 @@ class AccountsPanel(
         statusHandle?.let(ContentResolver::removeStatusChangeListener)
         statusHandle = null
     }
-
-    private fun openAddAccount() = open(accounts.addGoogleAccountIntent())
 
     private fun open(intent: Intent) {
         try {

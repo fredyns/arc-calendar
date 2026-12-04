@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
 
+    <!-- Untuk tombol "Buka Google Calendar" bila sync kalender akun Google belum disiapkan. -->
+    <queries>
+        <package android:name="com.google.android.calendar" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"

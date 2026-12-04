@@ -1,6 +1,7 @@
 package dev.archcalendar
 
 import android.Manifest
+import android.accounts.AccountManager
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -78,6 +79,7 @@ class MainActivity : Activity() {
             hasCalendarPermission = calendarSource::hasPermission,
             hasLocationPermission = locationSource::hasPermission,
             requestPermissions = ::requestPermissionsOrOpenSettings,
+            chooseAccount = { startActivityForResult(calendarAccounts.chooseAccountIntent(), REQUEST_ACCOUNT) },
             onSelectionChanged = ::reloadCalendar,
         )
 
@@ -140,6 +142,15 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    @Deprecated("API platform Activity; cukup untuk satu hasil pemilih akun.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_ACCOUNT || resultCode != RESULT_OK) return
+        val name = data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) ?: return
+        accountsPanel.show()
+        accountsPanel.onAccountChosen(name)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (calendarSource.hasPermission()) {
@@ -181,7 +192,7 @@ class MainActivity : Activity() {
             val result = calendarSource.load(
                 now.minus(Duration.ofDays(1)),
                 now.plus(Duration.ofDays(2)),
-                calendarAccounts.selectedCalendarIds,
+                calendarAccounts.hiddenCalendarIds,
             )
             main.post {
                 calendarResult = result
@@ -242,5 +253,6 @@ class MainActivity : Activity() {
 
     private companion object {
         val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
+        const val REQUEST_ACCOUNT = 2
     }
 }
