@@ -6,7 +6,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -38,11 +40,8 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRAYER_GREEN }
-    private val dotBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = Color.BLACK
-        strokeWidth = 1f // garis paling tipis (1 px) agar titik kontras di atas busur.
-    }
+    /** Bayangan gelap di bawah titik salat agar kontras di atas busur; shader dipasang per titik. */
+    private val dotShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val minuteTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF808080.toInt()
         strokeCap = Paint.Cap.ROUND
@@ -215,10 +214,20 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             val alpha = (dot.alpha * 255).toInt().coerceIn(0, 255)
             val x = cx + cos(a).toFloat() * rRing0
             val y = cy + sin(a).toFloat() * rRing0
+            // Gradien radial, bukan setShadowLayer: bayangan setShadowLayer tidak digambar kanvas
+            // hardware sebelum API 28.
+            val shadowRadius = dotRadius + SHADOW_BLUR_DP * dp
+            val sy = y + SHADOW_OFFSET_DP * dp
+            dotShadowPaint.shader = RadialGradient(
+                x, sy, shadowRadius,
+                intArrayOf(SHADOW_COLOR, SHADOW_COLOR, Color.TRANSPARENT),
+                floatArrayOf(0f, dotRadius / shadowRadius, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            dotShadowPaint.alpha = alpha
             dotPaint.alpha = alpha
-            dotBorderPaint.alpha = alpha
+            canvas.drawCircle(x, sy, shadowRadius, dotShadowPaint)
             canvas.drawCircle(x, y, dotRadius, dotPaint)
-            canvas.drawCircle(x, y, dotRadius - dotBorderPaint.strokeWidth / 2f, dotBorderPaint)
         }
     }
 
@@ -317,6 +326,9 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
 
     companion object {
         const val PRAYER_GREEN = 0xFF2EE05A.toInt()
+        const val SHADOW_COLOR = 0x99000000.toInt()
+        const val SHADOW_BLUR_DP = 2.5f
+        const val SHADOW_OFFSET_DP = 0.75f
         /** Tinggi angka jam relatif terhadap jari-jari dial angka. */
         private const val NUMBER_SIZE = 0.2f
         const val AGENDA_TEXT = 0xFFCFCFCF.toInt()
