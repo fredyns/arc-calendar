@@ -23,6 +23,7 @@ import id.fredyns.arc_calendar.domain.DialPlanner
 import id.fredyns.arc_calendar.domain.RenderPlan
 import id.fredyns.arc_calendar.render.DialLayer
 import id.fredyns.arc_calendar.render.DialRenderer
+import id.fredyns.arc_calendar.render.DialSurface
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -98,10 +99,8 @@ class DialWidget : AppWidgetProvider() {
             val data = DialDataLoader(context, config).load(now, zone)
             val planner = DialPlanner(config)
             val plan = planner.plan(now, zone, data.timed, data.allDay, data.prayers)
-            val renderer = DialRenderer(context.resources.displayMetrics.density, config)
+            val renderer = DialRenderer(context.resources.displayMetrics.density, DialSurface.WIDGET, config)
             renderer.palette = AppTheme.palette(context)
-            // Kaca tembus seperti dial aplikasi; wallpaper home terlihat di balik dial.
-            renderer.translucentBase = true
 
             for (id in ids) {
                 manager.updateAppWidget(id, views(context, renderer, plan, sizePx(context, manager.getAppWidgetOptions(id))))
@@ -115,7 +114,7 @@ class DialWidget : AppWidgetProvider() {
             val densityDpi = context.resources.displayMetrics.densityDpi
 
             fun layer(layer: DialLayer) = bitmap(size, size, densityDpi) {
-                renderer.draw(it, plan, center, center, radius, showSecondHand = false, layer = layer)
+                renderer.draw(it, plan, center, center, radius, layer)
             }
 
             // Jarum digambar tegak (jam 12) di bitmap sempit setinggi dial; AnalogClock memutarnya di pusat.

@@ -25,6 +25,7 @@ import id.fredyns.arc_calendar.domain.DialConfig
 import id.fredyns.arc_calendar.domain.DialPlanner
 import id.fredyns.arc_calendar.render.Backdrop
 import id.fredyns.arc_calendar.render.DialRenderer
+import id.fredyns.arc_calendar.render.DialSurface
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -46,7 +47,7 @@ class DialWallpaperService : WallpaperService() {
     private inner class DialEngine : Engine() {
         private val config = DialConfig()
         private val planner = DialPlanner(config)
-        private val renderer = DialRenderer(resources.displayMetrics.density, config)
+        private val renderer = DialRenderer(resources.displayMetrics.density, DialSurface.WALLPAPER, config)
         private val loader = DialDataLoader(applicationContext, config)
         private val main = Handler(Looper.getMainLooper())
         private val io = Executors.newSingleThreadExecutor()
@@ -232,7 +233,7 @@ class DialWallpaperService : WallpaperService() {
                         canvas.drawColor(palette.background)
                     }
                     val (cx, cy, radius) = dialGeometry()
-                    renderer.draw(canvas, plan, cx, cy, radius * 0.94f, showSecondHand = false)
+                    renderer.draw(canvas, plan, cx, cy, radius * 0.94f)
                 } finally {
                     holder.unlockCanvasAndPost(canvas)
                 }

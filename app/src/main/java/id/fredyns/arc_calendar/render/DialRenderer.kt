@@ -24,10 +24,23 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class DialLayer { ALL, UNDER_HANDS, OVER_HANDS }
+/**
+ * Bagian dial yang digambar satu panggilan [DialRenderer.draw]:
+ * - [ALL]: semuanya (wallpaper).
+ * - [UNDER_HANDS]: bagian yang diam (dasar, busur, rim, teks, tick, angka). Widget memakainya sebagai dial
+ *   AnalogClock; aplikasi meng-cache-nya per menit.
+ * - [HANDS_AND_OVER]: jarum (termasuk jarum detik bila [DialSurface.showSecondHand]), tutup pusat, titik salat.
+ *   Digambar aplikasi tiap detik di atas cache.
+ * - [OVER_HANDS]: tutup pusat dan titik salat saja; widget, karena jarumnya diputar sistem.
+ */
+enum class DialLayer { ALL, UNDER_HANDS, HANDS_AND_OVER, OVER_HANDS }
 
-/** Renderer Canvas bersama (rencana bagian 10). Tidak melakukan I/O. */
-class DialRenderer(private val density: Float, private val config: DialConfig = DialConfig()) {
+/** Renderer Canvas bersama aplikasi, wallpaper, dan widget (rencana bagian 10). Tidak melakukan I/O. */
+class DialRenderer(
+    private val density: Float,
+    private val surface: DialSurface,
+    private val config: DialConfig = DialConfig(),
+) {
 
     private val dialFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
     private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -113,12 +126,6 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             }
         }
 
-    /**
-     * Dasar dial hanya lapisan warna kaca tanpa gambar buram, sehingga apa pun di belakang bitmap (wallpaper
-     * home di bawah widget) tembus. Dipakai widget, yang tidak bisa membaca atau mengaburkan wallpaper.
-     */
-    var translucentBase: Boolean = false
-
     private val oval = RectF()
     private val matrix = Matrix()
     private var maskShader: SweepGradient? = null
@@ -142,8 +149,7 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
 
     /**
      * Urutan: dasar → busur kalender → rim/edge → teks → tick dan angka → jarum → tutup pusat → titik salat.
-     * [layer] memisahkan dial untuk widget: [DialLayer.UNDER_HANDS] (sampai tick dan angka) di bawah
-     * jarum sistem, [DialLayer.OVER_HANDS] (tutup pusat dan titik salat) di atasnya.
+     * [layer] memilih bagiannya (lihat [DialLayer]).
      */
     fun draw(
         canvas: Canvas,
@@ -151,9 +157,9 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         cx: Float,
         cy: Float,
         radius: Float,
-        showSecondHand: Boolean,
         layer: DialLayer = DialLayer.ALL,
     ) {
+        val showSecondHand = surface.showSecondHand
         val dp = density
         val edgeStroke = config.edgeStrokeDp * dp
         val ringStroke = config.ringStrokeDp * dp
@@ -166,12 +172,12 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         val rInner = innerRadius(radius)
         val rNumbers = numbersRadius(rInner)
 
-        if (layer != DialLayer.OVER_HANDS) {
+        if (layer == DialLayer.ALL || layer == DialLayer.UNDER_HANDS) {
             // 1. Dasar dial: kaca buram bila ada gambar latar, kaca tembus untuk widget, selain itu warna solid.
             if (glass != null) {
                 canvas.drawCircle(cx, cy, rEdge, glassPaint)
                 canvas.drawCircle(cx, cy, rEdge, glassTintPaint)
-            } else if (translucentBase) {
+            } else if (surface.translucentBase) {
                 canvas.drawCircle(cx, cy, rEdge, glassTintPaint)
             } else {
                 canvas.drawCircle(cx, cy, rEdge, dialFill)
@@ -243,8 +249,8 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             }
         }
 
-        // 6. Jarum (hanya mode ALL; di widget jarum digerakkan AnalogClock sistem).
-        if (layer == DialLayer.ALL) {
+        // 6. Jarum (tidak di OVER_HANDS: di widget jarum digerakkan AnalogClock sistem).
+        if (layer == DialLayer.ALL || layer == DialLayer.HANDS_AND_OVER) {
             drawHand(canvas, cx, cy, plan.hourAngle, hourHand(radius))
             drawHand(canvas, cx, cy, plan.minuteAngle, minuteHand(radius))
             if (showSecondHand) {
