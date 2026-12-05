@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan cara Arc Calendar menghitung lima waktu solat. Seluruh perhitungan
 berjalan lokal di perangkat (tanpa jaringan) di
-[`PrayerCalculator.kt`](../app/src/main/java/dev/archcalendar/domain/PrayerCalculator.kt),
+[`PrayerCalculator.kt`](../app/src/main/java/id/fredyns/arc_calendar/domain/PrayerCalculator.kt),
 dan hasilnya dikalibrasi agar selisihnya paling banyak 1 menit dari jadwal Kemenag RI.
 
 ## Ringkasan
@@ -33,7 +33,7 @@ data class PrayerParams(
 
 - **Tanggal** (`LocalDate`) — hari yang dihitung.
 - **Lokasi** (`GeoPoint`: lintang, bujur). Diambil dari
-  [`LocationSource`](../app/src/main/java/dev/archcalendar/data/LocationSource.kt):
+  [`LocationSource`](../app/src/main/java/id/fredyns/arc_calendar/data/LocationSource.kt):
   lokasi perangkat dibulatkan ke 0,01° (±1 km) dan tidak pernah dikirim ke mana pun. Tanpa izin
   lokasi, atau bila lokasi tersimpan tidak cocok dengan zona waktu perangkat, dipakai Jakarta
   (−6,18°, 106,83°).
@@ -156,7 +156,7 @@ Dengan lokasi (−6,1754°, 106,8272°), hasilnya sama dengan jadwal Kemenag (WI
 
 ## Validasi
 
-[`PrayerCalculatorTest`](../app/src/test/java/dev/archcalendar/domain/PrayerCalculatorTest.kt)
+[`PrayerCalculatorTest`](../app/src/test/java/id/fredyns/arc_calendar/domain/PrayerCalculatorTest.kt)
 membandingkan hasil dengan jadwal Kemenag untuk Jakarta (Desember dan Juni), Makassar, Jayapura,
 Banda Aceh, dan Kupang, mencakup tiga zona waktu dan lintang utara maupun selatan. Selisih
 terbesar yang diizinkan adalah 1 menit, karena koordinat acuan yang dipakai Kemenag untuk tiap
@@ -168,7 +168,7 @@ emulator dengan lokasi Amerika tetapi zona WIB.
 
 ## Pemakaian di aplikasi
 
-[`DialDataLoader`](../app/src/main/java/dev/archcalendar/data/DialDataLoader.kt) menghitung
+[`DialDataLoader`](../app/src/main/java/id/fredyns/arc_calendar/data/DialDataLoader.kt) menghitung
 jadwal untuk kemarin, hari ini, dan besok, agar titik waktu solat di dial tetap benar di sekitar
 tengah malam dan di zona waktu yang berbeda dari UTC.
 

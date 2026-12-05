@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.archcalendar"
+    namespace = "id.fredyns.arc_calendar"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.archcalendar"
+        applicationId = "id.fredyns.arc_calendar"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
