@@ -47,6 +47,19 @@
                 android:resource="@xml/dial_wallpaper" />
         </service>
 
+        <service
+            android:name=".lock.LockScreenService"
+            android:exported="true"
+            android:label="@string/lock_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lock_service" />
+        </service>
+
         <receiver
             android:name=".widget.DialWidget"
             android:enabled="@bool/widget_supported"

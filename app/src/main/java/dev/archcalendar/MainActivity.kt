@@ -3,6 +3,7 @@ package dev.archcalendar
 import android.Manifest
 import android.accounts.AccountManager
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
@@ -30,12 +31,14 @@ import android.widget.ImageButton
 import android.widget.PopupMenu
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import dev.archcalendar.data.AppTheme
 import dev.archcalendar.data.CalendarAccounts
 import dev.archcalendar.data.CalendarSource
 import dev.archcalendar.data.LocationSource
 import dev.archcalendar.data.ThemeMode
 import dev.archcalendar.domain.DialConfig
+import dev.archcalendar.lock.LockScreenService
 import dev.archcalendar.domain.PrayerCalculator
 import dev.archcalendar.domain.PrayerTime
 import dev.archcalendar.domain.RenderPlan
@@ -61,6 +64,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var wallpaperButton: TextView
     private lateinit var themeButton: ImageButton
+    private lateinit var lockButton: ImageButton
     private lateinit var palette: DialPalette
     private lateinit var accountList: LinearLayout
     private lateinit var calendarSource: CalendarSource
@@ -118,8 +122,19 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setOnClickListener { showThemeMenu(it) }
         }
+        lockButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_lock)
+            imageTintList = ColorStateList.valueOf(palette.number)
+            background = null
+            contentDescription = "Kunci layar"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { lockScreen() }
+        }
         val clockArea = FrameLayout(this).apply {
             addView(clockView, FrameLayout.LayoutParams(-1, -1))
+            addView(lockButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.START).apply {
+                setMargins(dp(8), 0, 0, 0)
+            })
             addView(themeButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
                 setMargins(0, 0, dp(8), 0)
             })
@@ -158,6 +173,8 @@ class MainActivity : Activity() {
             clockView.setPadding(0, bars[0], 0, 0)
             (themeButton.layoutParams as FrameLayout.LayoutParams).topMargin = bars[0] + dp(4)
             themeButton.requestLayout()
+            (lockButton.layoutParams as FrameLayout.LayoutParams).topMargin = bars[0] + dp(4)
+            lockButton.requestLayout()
             status.setPadding(dp(16), dp(12), dp(16), dp(12) + bars[1])
             insets
         }
@@ -168,6 +185,41 @@ class MainActivity : Activity() {
         // Hanya diminta otomatis sekali; berikutnya lewat panel "Akun & kalender".
         if (!askedBefore()) requestMissingPermissions()
         dismissKeyguardIfFromWallpaper(intent)
+    }
+
+    /**
+     * Tombol gembok di kiri atas: kunci layar lewat [LockScreenService]. Bila layanan belum dinyalakan,
+     * jelaskan dulu lalu buka Pengaturan › Aksesibilitas.
+     */
+    private fun lockScreen() {
+        if (!LockScreenService.isSupported) {
+            Toast.makeText(this, "Kunci layar dari aplikasi butuh Android 9 atau lebih baru", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (LockScreenService.lock()) return
+        if (LockScreenService.isEnabled(this)) {
+            // Sudah dinyalakan tapi sistem belum menyambungkan layanannya (mis. sesaat setelah update aplikasi).
+            Toast.makeText(this, "Layanan kunci layar sedang disiapkan, coba lagi sebentar", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Nyalakan kunci layar")
+            .setMessage(
+                "Agar tombol ini bisa mengunci layar, nyalakan \"${getString(R.string.lock_service_label)}\" " +
+                    "di Pengaturan › Aksesibilitas (cukup sekali).\n\n" +
+                    "Android akan memperingatkan bahwa layanan aksesibilitas bisa melihat layar. Layanan ini " +
+                    "hanya dipakai untuk mengunci layar dan tidak membaca isi layar. Sidik jari dan wajah tetap " +
+                    "bisa dipakai untuk membuka kunci.",
+            )
+            .setPositiveButton("Buka pengaturan") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this, "Pengaturan aksesibilitas tidak tersedia", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     /** Menu tema di kanan atas: Gelap, Terang, atau ikuti sistem. Berlaku juga untuk widget dan wallpaper. */
