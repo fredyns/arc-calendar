@@ -223,26 +223,28 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         canvas.drawCircle(cx, cy, 5f * dp, handPaint)
         if (showSecondHand) canvas.drawCircle(cx, cy, 2f * dp, secondPaint)
 
-        // 7. Titik salat di atas semuanya (boleh menutupi tick dan angka); alpha per titik.
+        // 7. Titik salat di atas semuanya (boleh menutupi tick, angka, dan busur); alpha per titik.
+        val prayerRadius = config.prayerDotDiameterDp * dp / 2f
+        val rDots = (ringRadius(0) + ringRadius(1)) / 2f
         for (dot in plan.dots) {
             val a = Math.toRadians(dot.angle.toDouble())
             val alpha = (dot.alpha * 255).toInt().coerceIn(0, 255)
-            val x = cx + cos(a).toFloat() * rRing0
-            val y = cy + sin(a).toFloat() * rRing0
+            val x = cx + cos(a).toFloat() * rDots
+            val y = cy + sin(a).toFloat() * rDots
             // Gradien radial, bukan setShadowLayer: bayangan setShadowLayer tidak digambar kanvas
             // hardware sebelum API 28.
-            val shadowRadius = dotRadius + SHADOW_BLUR_DP * dp
+            val shadowRadius = prayerRadius + SHADOW_BLUR_DP * dp
             val sy = y + SHADOW_OFFSET_DP * dp
             dotShadowPaint.shader = RadialGradient(
                 x, sy, shadowRadius,
                 intArrayOf(SHADOW_COLOR, SHADOW_COLOR, Color.TRANSPARENT),
-                floatArrayOf(0f, dotRadius / shadowRadius, 1f),
+                floatArrayOf(0f, prayerRadius / shadowRadius, 1f),
                 Shader.TileMode.CLAMP,
             )
             dotShadowPaint.alpha = alpha
             dotPaint.alpha = alpha
             canvas.drawCircle(x, sy, shadowRadius, dotShadowPaint)
-            canvas.drawCircle(x, y, dotRadius, dotPaint)
+            canvas.drawCircle(x, y, prayerRadius, dotPaint)
         }
     }
 
@@ -345,7 +347,7 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         /** Diameter titik busur Outlook dan jarak antartitik, relatif terhadap tebal busur. */
         const val ARC_DOT_SIZE = 0.35f
         const val ARC_DOT_GAP = 0.9f
-        const val SHADOW_BLUR_DP = 2.5f
+        const val SHADOW_BLUR_DP = 5f
         const val SHADOW_OFFSET_DP = 0.75f
         /** Tinggi angka jam relatif terhadap jari-jari dial angka. */
         private const val NUMBER_SIZE = 0.2f

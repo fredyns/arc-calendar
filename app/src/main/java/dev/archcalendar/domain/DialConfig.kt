@@ -16,5 +16,8 @@ data class DialConfig(
     val ringStrokeDp: Float = 10f,
     val ringGapDp: Float = 2f,
     val edgeStrokeDp: Float = 1f,
+    /** Dasar tata letak tepi: ring kalender pertama berpusat di jari-jari titik berukuran ini. */
     val dotDiameterDp: Float = 10f,
+    /** Diameter titik salat; pusatnya di antara ring kalender 1 dan 2 sehingga menutupi keduanya. */
+    val prayerDotDiameterDp: Float = 12f,
 )
