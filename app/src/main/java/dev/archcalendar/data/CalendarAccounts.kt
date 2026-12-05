@@ -11,7 +11,8 @@ import android.provider.Settings
 
 /**
  * Akun dan kalender yang tersinkron di perangkat. Login dan sinkronisasi dikerjakan oleh Android
- * (akun Google bawaan); aplikasi hanya membuka layar login sistem, memicu sync, dan membaca status.
+ * (akun Google bawaan, aplikasi Outlook, akun Exchange); aplikasi hanya membuka layar login sistem,
+ * memicu sync, dan membaca status.
  * Tidak ada token atau kata sandi yang disimpan aplikasi.
  */
 class CalendarAccounts(private val context: Context) {
@@ -20,6 +21,20 @@ class CalendarAccounts(private val context: Context) {
 
     data class AccountInfo(val account: Account, val calendars: List<CalendarInfo>) {
         val isGoogle get() = account.type == GOOGLE_TYPE
+
+        /** Akun Outlook (aplikasi Outlook) atau Exchange (akun bawaan HP / Gmail / Samsung Email). */
+        val isMicrosoft get() = account.type.contains("microsoft", ignoreCase = true) ||
+            account.type.contains("exchange", ignoreCase = true)
+
+        /** Nama penyedia untuk ditampilkan. */
+        val providerLabel: String
+            get() = when {
+                isGoogle -> "Google"
+                account.type.contains("outlook", ignoreCase = true) -> "Outlook"
+                isMicrosoft -> "Exchange"
+                account.type == CalendarContract.ACCOUNT_TYPE_LOCAL -> "Lokal"
+                else -> account.type
+            }
     }
 
     private val prefs = context.getSharedPreferences("calendar_accounts", Context.MODE_PRIVATE)
@@ -76,6 +91,14 @@ class CalendarAccounts(private val context: Context) {
     fun googleCalendarLaunchIntent(): Intent? =
         context.packageManager.getLaunchIntentForPackage(GOOGLE_CALENDAR_PACKAGE)
 
+    /** Aplikasi Outlook, tempat "Sync calendars" dinyalakan; null bila tidak terpasang. */
+    fun outlookLaunchIntent(): Intent? =
+        context.packageManager.getLaunchIntentForPackage(OUTLOOK_PACKAGE)
+
+    /** Akun punya sync adapter kalender (Google, Outlook, Exchange); akun lokal tidak. */
+    fun hasSyncAdapter(account: Account): Boolean =
+        ContentResolver.getIsSyncable(account, CalendarContract.AUTHORITY) > 0
+
     fun isSyncEnabled(account: Account): Boolean =
         ContentResolver.getMasterSyncAutomatically() &&
             ContentResolver.getIsSyncable(account, CalendarContract.AUTHORITY) > 0 &&
@@ -95,18 +118,21 @@ class CalendarAccounts(private val context: Context) {
     }
 
     /**
-     * Saat aplikasi dibuka: minta sync untuk akun Google yang auto-sync kalendernya aktif,
-     * maksimal sekali per [minIntervalMillis].
+     * Saat aplikasi dibuka: minta sync untuk setiap akun yang auto-sync kalendernya aktif (Google, Outlook,
+     * Exchange), maksimal sekali per [minIntervalMillis]. Akun lokal tidak punya sync adapter sehingga terlewati.
      */
     fun syncOnOpen(accounts: List<AccountInfo>, minIntervalMillis: Long) {
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("last_open_sync", 0L) < minIntervalMillis) return
         prefs.edit().putLong("last_open_sync", now).apply()
-        accounts.filter { it.isGoogle && runCatching { isSyncEnabled(it.account) }.getOrDefault(false) }.forEach {
-            ContentResolver.requestSync(
-                it.account, CalendarContract.AUTHORITY,
-                Bundle().apply { putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true) },
-            )
+        accounts.filter { runCatching { isSyncEnabled(it.account) }.getOrDefault(false) }.forEach {
+            // Adapter milik aplikasi lain (mis. Outlook) boleh menolak; abaikan dan lanjut ke akun berikutnya.
+            runCatching {
+                ContentResolver.requestSync(
+                    it.account, CalendarContract.AUTHORITY,
+                    Bundle().apply { putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true) },
+                )
+            }
         }
     }
 
@@ -130,5 +156,6 @@ class CalendarAccounts(private val context: Context) {
     companion object {
         const val GOOGLE_TYPE = "com.google"
         const val GOOGLE_CALENDAR_PACKAGE = "com.google.android.calendar"
+        const val OUTLOOK_PACKAGE = "com.microsoft.office.outlook"
     }
 }

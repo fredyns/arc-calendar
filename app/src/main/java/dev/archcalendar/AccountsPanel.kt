@@ -22,7 +22,7 @@ import dev.archcalendar.data.CalendarAccounts
 import java.util.concurrent.Executor
 
 /**
- * Panel "Akun & kalender": tambah akun Google lewat layar login Android, sync manual,
+ * Panel "Akun & kalender": tambah akun Google lewat layar login Android, petunjuk kalender Outlook, sync manual,
  * status sync, dan pilihan kalender yang ditampilkan di dial.
  */
 class AccountsPanel(
@@ -98,7 +98,7 @@ class AccountsPanel(
             if (!hasCalendarPermission()) return
         }
 
-        if (data.none { it.isGoogle }) {
+        if (data.none { it.isGoogle || it.isMicrosoft }) {
             list.addView(text("Belum ada akun Google yang terhubung. Ketuk \"Hubungkan akun Google\" " +
                 "untuk memilih akun yang sudah login di HP, atau menambah akun baru."))
         }
@@ -107,16 +107,16 @@ class AccountsPanel(
         for (info in data) {
             val syncing = runCatching { accounts.isSyncing(info.account) }.getOrDefault(false)
             val enabled = runCatching { accounts.isSyncEnabled(info.account) }.getOrDefault(false)
+            val synced = info.isGoogle || runCatching { accounts.hasSyncAdapter(info.account) }.getOrDefault(false)
 
             list.addView(text(info.account.name, bold = true, topMargin = 16))
-            val kind = if (info.isGoogle) "Google" else "Lokal / ${info.account.type}"
             val state = when {
                 syncing -> "menyinkronkan…"
-                !info.isGoogle -> "tersimpan di HP"
+                !synced -> "tersimpan di HP"
                 enabled -> "sync otomatis aktif"
                 else -> "sync otomatis mati"
             }
-            list.addView(text("$kind · $state", muted = true))
+            list.addView(text("${info.providerLabel} · $state", muted = true))
 
             if (info.isGoogle) {
                 val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
@@ -146,6 +146,27 @@ class AccountsPanel(
                         muted = true,
                     ))
                 }
+            } else if (synced) {
+                // Outlook, Exchange, atau penyedia lain dengan sync adapter sendiri.
+                list.addView(if (enabled) {
+                    button(if (syncing) "Menyinkronkan…" else "Sinkronkan sekarang") {
+                        accounts.syncNow(info.account)
+                        reload()
+                    }.apply { isEnabled = !syncing }
+                } else {
+                    button("Pengaturan sync") { open(accounts.syncSettingsIntent()) }
+                })
+                if (!enabled) {
+                    list.addView(text(
+                        if (info.isMicrosoft) {
+                            "Sync kalender akun ini mati. Nyalakan \"Sync calendars\" di aplikasi Outlook " +
+                                "(Pengaturan › akun), atau \"Kalender\" di Pengaturan › Akun."
+                        } else {
+                            "Sync kalender akun ini mati. Nyalakan \"Kalender\" di Pengaturan › Akun."
+                        },
+                        muted = true,
+                    ))
+                }
             }
 
             for (cal in info.calendars) {
@@ -157,6 +178,24 @@ class AccountsPanel(
                     tag = cal.id
                 })
             }
+        }
+
+        // Outlook tidak lewat pemilih akun: kalendernya masuk ke HP lewat aplikasi Outlook sendiri.
+        if (data.none { it.isMicrosoft }) {
+            list.addView(text("Kalender Outlook", bold = true, topMargin = 20))
+            val outlook = accounts.outlookLaunchIntent()
+            list.addView(text(
+                if (outlook != null) {
+                    "Kalender Outlook belum masuk ke HP. Di aplikasi Outlook, buka Pengaturan, pilih akun, " +
+                        "nyalakan \"Sync calendars\", lalu izinkan akses Kalender. " +
+                        "Kalendernya akan muncul di sini dengan sendirinya."
+                } else {
+                    "Pasang aplikasi Outlook, lalu di Pengaturan › akun nyalakan \"Sync calendars\". " +
+                        "Kalendernya akan muncul di sini dengan sendirinya."
+                },
+                muted = true,
+            ))
+            outlook?.let { launch -> list.addView(button("Buka Outlook") { open(launch) }) }
         }
     }
 

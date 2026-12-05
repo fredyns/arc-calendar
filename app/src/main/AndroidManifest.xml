@@ -14,6 +14,7 @@
     <!-- Untuk tombol "Buka Google Calendar" bila sync kalender akun Google belum disiapkan. -->
     <queries>
         <package android:name="com.google.android.calendar" />
+        <package android:name="com.microsoft.office.outlook" />
     </queries>
 
     <application
