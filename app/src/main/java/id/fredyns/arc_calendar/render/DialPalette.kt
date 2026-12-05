@@ -49,7 +49,7 @@ data class DialPalette(
             isDark = false,
             background = 0xFFEEF0F4.toInt(),
             dialFill = 0xFFFFFFFF.toInt(),
-            dialGlass = 0x40FFFFFF, // putih 25%
+            dialGlass = 0x4DFFFFFF, // putih 30%
             backgroundScrim = 0x40FFFFFF,
             rim = 0x33000000,
             tick = 0xFF1A1C22.toInt(),

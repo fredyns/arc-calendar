@@ -113,6 +113,12 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             }
         }
 
+    /**
+     * Dasar dial hanya lapisan warna kaca tanpa gambar buram, sehingga apa pun di belakang bitmap (wallpaper
+     * home di bawah widget) tembus. Dipakai widget, yang tidak bisa membaca atau mengaburkan wallpaper.
+     */
+    var translucentBase: Boolean = false
+
     private val oval = RectF()
     private val matrix = Matrix()
     private var maskShader: SweepGradient? = null
@@ -161,9 +167,11 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         val rNumbers = numbersRadius(rInner)
 
         if (layer != DialLayer.OVER_HANDS) {
-            // 1. Dasar dial: kaca buram bila ada gambar latar, selain itu warna solid.
+            // 1. Dasar dial: kaca buram bila ada gambar latar, kaca tembus untuk widget, selain itu warna solid.
             if (glass != null) {
                 canvas.drawCircle(cx, cy, rEdge, glassPaint)
+                canvas.drawCircle(cx, cy, rEdge, glassTintPaint)
+            } else if (translucentBase) {
                 canvas.drawCircle(cx, cy, rEdge, glassTintPaint)
             } else {
                 canvas.drawCircle(cx, cy, rEdge, dialFill)
