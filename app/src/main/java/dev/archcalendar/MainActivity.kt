@@ -3,6 +3,10 @@ package dev.archcalendar
 import android.Manifest
 import android.accounts.AccountManager
 import android.app.Activity
+import android.app.KeyguardManager
+import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -28,6 +32,7 @@ import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.PrayerCalculator
 import dev.archcalendar.domain.PrayerTime
 import dev.archcalendar.domain.RenderPlan
+import dev.archcalendar.wallpaper.DialWallpaperService
 import dev.archcalendar.widget.DialWidget
 import java.time.Duration
 import java.time.Instant
@@ -46,6 +51,7 @@ class MainActivity : Activity() {
 
     private lateinit var clockView: ClockView
     private lateinit var status: TextView
+    private lateinit var wallpaperButton: TextView
     private lateinit var accountList: LinearLayout
     private lateinit var calendarSource: CalendarSource
     private lateinit var locationSource: LocationSource
@@ -96,11 +102,20 @@ class MainActivity : Activity() {
             setOnClickListener { accountsPanel.show() }
         }
         val accountCard = buildAccountCard()
+        wallpaperButton = TextView(this).apply {
+            text = "Pasang jam di lockscreen ›"
+            setTextColor(0xFFCFCFCF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+            setOnClickListener { openWallpaperPicker() }
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF0B0D14.toInt()) // sama dengan latar ClockView
             addView(clockView, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(accountCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(24), dp(8), dp(24), 0) })
+            addView(wallpaperButton, LinearLayout.LayoutParams(-1, -2))
             addView(status, LinearLayout.LayoutParams(-1, -2))
         }
         root.setOnApplyWindowInsetsListener { _, insets ->
@@ -119,6 +134,41 @@ class MainActivity : Activity() {
         clockView.onTick = ::onTick
         // Hanya diminta otomatis sekali; berikutnya lewat panel "Akun & kalender".
         if (!askedBefore()) requestMissingPermissions()
+        dismissKeyguardIfFromWallpaper(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dismissKeyguardIfFromWallpaper(intent)
+    }
+
+    /** Dibuka dari tap di lockscreen: agenda baru tampil setelah pengguna membuka kunci (rencana D11). */
+    private fun dismissKeyguardIfFromWallpaper(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_FROM_WALLPAPER, false) != true) return
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (keyguard.isKeyguardLocked) keyguard.requestDismissKeyguard(this, null)
+    }
+
+    private fun isOurWallpaperActive(): Boolean {
+        val ours = ComponentName(this, DialWallpaperService::class.java)
+        val manager = WallpaperManager.getInstance(this)
+        val home = manager.wallpaperInfo?.component
+        val lock = if (Build.VERSION.SDK_INT >= 34) manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.component else null
+        return home == ours || lock == ours
+    }
+
+    /** Buka pratinjau live wallpaper; pengguna memilih home, lockscreen, atau keduanya di picker sistem. */
+    private fun openWallpaperPicker() {
+        val direct = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
+            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+            ComponentName(this, DialWallpaperService::class.java),
+        )
+        try {
+            startActivity(direct)
+        } catch (_: ActivityNotFoundException) {
+            runCatching { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
+        }
     }
 
     override fun onResume() {
@@ -133,6 +183,7 @@ class MainActivity : Activity() {
             io.execute { calendarAccounts.syncOnOpen(calendarAccounts.load(), OPEN_SYNC_INTERVAL_MS) }
         }
         accountsPanel.refreshIfShowing()
+        wallpaperButton.visibility = if (isOurWallpaperActive()) android.view.View.GONE else android.view.View.VISIBLE
         clockView.start()
     }
 
@@ -308,8 +359,10 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private companion object {
-        val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
-        const val REQUEST_ACCOUNT = 2
+    companion object {
+        /** Ditandai oleh live wallpaper saat dial diketuk. */
+        const val EXTRA_FROM_WALLPAPER = "dev.archcalendar.FROM_WALLPAPER"
+        private val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
+        private const val REQUEST_ACCOUNT = 2
     }
 }

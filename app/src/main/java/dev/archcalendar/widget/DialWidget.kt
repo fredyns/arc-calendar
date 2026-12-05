@@ -16,18 +16,14 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import dev.archcalendar.MainActivity
 import dev.archcalendar.R
-import dev.archcalendar.data.CalendarAccounts
-import dev.archcalendar.data.CalendarSource
-import dev.archcalendar.data.LocationSource
+import dev.archcalendar.data.DialDataLoader
 import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.DialPlanner
-import dev.archcalendar.domain.PrayerCalculator
 import dev.archcalendar.domain.RenderPlan
 import dev.archcalendar.render.DialLayer
 import dev.archcalendar.render.DialRenderer
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import kotlin.math.ceil
@@ -98,23 +94,15 @@ class DialWidget : AppWidgetProvider() {
             val config = DialConfig()
             val zone = ZoneId.systemDefault()
             val now = Instant.now()
-            val calendar = CalendarSource(context).load(
-                now.minus(Duration.ofDays(1)),
-                now.plus(Duration.ofDays(2)),
-                CalendarAccounts(context).hiddenCalendarIds,
-            )
-            val point = LocationSource(context, config).saved().point
-            val today = LocalDate.now(zone)
-            val calculator = PrayerCalculator()
-            val prayers = (-1L..1L).flatMap { calculator.timesFor(today.plusDays(it), point) }
+            val data = DialDataLoader(context, config).load(now, zone)
             val planner = DialPlanner(config)
-            val plan = planner.plan(now, zone, calendar.timed, calendar.allDay, prayers)
+            val plan = planner.plan(now, zone, data.timed, data.allDay, data.prayers)
             val renderer = DialRenderer(context.resources.displayMetrics.density, config)
 
             for (id in ids) {
                 manager.updateAppWidget(id, views(context, renderer, plan, sizePx(context, manager.getAppWidgetOptions(id))))
             }
-            schedule(context, planner.nextBoundary(now, zone, calendar.timed, prayers, WIDGET_STEP))
+            schedule(context, planner.nextBoundary(now, zone, data.timed, data.prayers, WIDGET_STEP))
         }
 
         private fun views(context: Context, renderer: DialRenderer, plan: RenderPlan, size: Int): RemoteViews {

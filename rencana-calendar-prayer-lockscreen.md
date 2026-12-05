@@ -306,6 +306,8 @@ Urutan draw belakang → depan:
 - Saat hidden/surface destroyed, batalkan semua jadwal dan observer. Saat terlihat lagi, ambil N baru sebelum frame pertama.
 - `setTouchEventsEnabled(true)`; tap tunggal di dalam lingkaran dial (bukan seluruh layar) memulai `MainActivity`. Di lockscreen, Activity memanggil `requestDismissKeyguard()` sebelum menampilkan agenda. Perilaku sebenarnya bergantung hasil M0.
 - `onComputeColors()` mengembalikan warna gelap tanpa `HINT_SUPPORTS_DARK_TEXT`.
+- Implementasi awal (`DialWallpaperService`): dial di tengah layar, diameter 90% sisi terpendek, tanpa jarum detik. Data (kalender dan jadwal salat dari lokasi tersimpan) dimuat saat terlihat dan saat kalender berubah; engine tidak meminta lokasi sendiri. Tap di home datang lewat `COMMAND_TAP`, di tempat lain lewat `onTouchEvent`. Aplikasi menampilkan "Pasang jam di lockscreen ›" selama wallpaper ini belum aktif.
+- Hasil emulator (API 37, Pixel launcher): picker menawarkan home, lock saja, atau keduanya; wallpaper tampil di lockscreen di bawah jam dan notifikasi sistem. Tap di lockscreen **tidak** sampai ke engine (keyguard hanya menampilkan "Swipe up to open"), jadi D11 di lockscreen tetap harus diuji di Y400.
 
 ### Layar aplikasi
 
