@@ -10,7 +10,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
-import android.graphics.Color
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -22,16 +22,24 @@ import android.provider.CalendarContract
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.PopupMenu
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.archcalendar.data.AppTheme
 import dev.archcalendar.data.CalendarAccounts
 import dev.archcalendar.data.CalendarSource
 import dev.archcalendar.data.LocationSource
+import dev.archcalendar.data.ThemeMode
 import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.PrayerCalculator
 import dev.archcalendar.domain.PrayerTime
 import dev.archcalendar.domain.RenderPlan
+import dev.archcalendar.render.DialPalette
 import dev.archcalendar.wallpaper.DialWallpaperService
 import dev.archcalendar.widget.DialWidget
 import java.time.Duration
@@ -52,6 +60,8 @@ class MainActivity : Activity() {
     private lateinit var clockView: ClockView
     private lateinit var status: TextView
     private lateinit var wallpaperButton: TextView
+    private lateinit var themeButton: ImageButton
+    private lateinit var palette: DialPalette
     private lateinit var accountList: LinearLayout
     private lateinit var calendarSource: CalendarSource
     private lateinit var locationSource: LocationSource
@@ -78,6 +88,12 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        palette = AppTheme.palette(this)
+        // Tema Activity menentukan warna dialog (panel akun, menu tema) dan ikon status bar.
+        setTheme(
+            if (palette.isDark) android.R.style.Theme_DeviceDefault_NoActionBar
+            else android.R.style.Theme_DeviceDefault_Light_NoActionBar,
+        )
         super.onCreate(savedInstanceState)
         calendarSource = CalendarSource(this)
         locationSource = LocationSource(this, config)
@@ -93,9 +109,23 @@ class MainActivity : Activity() {
             onSelectionChanged = ::reloadCalendar,
         )
 
-        clockView = ClockView(this)
+        clockView = ClockView(this).apply { setPalette(palette) }
+        themeButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_theme)
+            imageTintList = ColorStateList.valueOf(palette.number)
+            background = null
+            contentDescription = "Tema"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { showThemeMenu(it) }
+        }
+        val clockArea = FrameLayout(this).apply {
+            addView(clockView, FrameLayout.LayoutParams(-1, -1))
+            addView(themeButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
+                setMargins(0, 0, dp(8), 0)
+            })
+        }
         status = TextView(this).apply {
-            setTextColor(0x99FFFFFF.toInt())
+            setTextColor(palette.statusText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -104,7 +134,7 @@ class MainActivity : Activity() {
         val accountCard = buildAccountCard()
         wallpaperButton = TextView(this).apply {
             text = "Pasang jam di lockscreen ›"
-            setTextColor(0xFFCFCFCF.toInt())
+            setTextColor(palette.cardText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(12), dp(16), dp(4))
@@ -112,8 +142,8 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0B0D14.toInt()) // sama dengan latar ClockView
-            addView(clockView, LinearLayout.LayoutParams(-1, 0, 1f))
+            setBackgroundColor(palette.background) // sama dengan latar ClockView
+            addView(clockArea, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(accountCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(24), dp(8), dp(24), 0) })
             addView(wallpaperButton, LinearLayout.LayoutParams(-1, -2))
             addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -126,15 +156,53 @@ class MainActivity : Activity() {
                 intArrayOf(insets.systemWindowInsetTop, insets.systemWindowInsetBottom)
             }
             clockView.setPadding(0, bars[0], 0, 0)
+            (themeButton.layoutParams as FrameLayout.LayoutParams).topMargin = bars[0] + dp(4)
+            themeButton.requestLayout()
             status.setPadding(dp(16), dp(12), dp(16), dp(12) + bars[1])
             insets
         }
         setContentView(root)
+        applySystemBarAppearance() // butuh decor view, jadi setelah setContentView.
 
         clockView.onTick = ::onTick
         // Hanya diminta otomatis sekali; berikutnya lewat panel "Akun & kalender".
         if (!askedBefore()) requestMissingPermissions()
         dismissKeyguardIfFromWallpaper(intent)
+    }
+
+    /** Menu tema di kanan atas: Gelap, Terang, atau ikuti sistem. Berlaku juga untuk widget dan wallpaper. */
+    private fun showThemeMenu(anchor: View) {
+        val current = AppTheme.mode(this)
+        val popup = PopupMenu(this, anchor)
+        THEME_LABELS.forEachIndexed { i, (mode, label) ->
+            popup.menu.add(THEME_GROUP, i, i, label).apply {
+                isCheckable = true
+                isChecked = mode == current
+            }
+        }
+        popup.menu.setGroupCheckable(THEME_GROUP, true, true)
+        popup.setOnMenuItemClickListener { item ->
+            val mode = THEME_LABELS[item.itemId].first
+            if (mode != current) {
+                AppTheme.setMode(this, mode)
+                DialWidget.requestRefresh(this)
+                recreate()
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun applySystemBarAppearance() {
+        val light = !palette.isDark
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -183,7 +251,7 @@ class MainActivity : Activity() {
             io.execute { calendarAccounts.syncOnOpen(calendarAccounts.load(), OPEN_SYNC_INTERVAL_MS) }
         }
         accountsPanel.refreshIfShowing()
-        wallpaperButton.visibility = if (isOurWallpaperActive()) android.view.View.GONE else android.view.View.VISIBLE
+        wallpaperButton.visibility = if (isOurWallpaperActive()) View.GONE else View.VISIBLE
         clockView.start()
     }
 
@@ -270,12 +338,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply {
-                setColor(0xFF15181E.toInt())
+                setColor(palette.card)
                 cornerRadius = dp(16).toFloat()
             }
             addView(TextView(this@MainActivity).apply {
                 text = "Account"
-                setTextColor(Color.WHITE)
+                setTextColor(palette.cardTitle)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setTypeface(typeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
@@ -302,7 +370,7 @@ class MainActivity : Activity() {
         for (name in rows) {
             accountList.addView(TextView(this).apply {
                 text = name
-                setTextColor(if (names.isEmpty()) 0x99FFFFFF.toInt() else 0xFFCFCFCF.toInt())
+                setTextColor(if (names.isEmpty()) palette.statusText else palette.cardText)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 gravity = Gravity.CENTER
                 setPadding(0, dp(2), 0, dp(2))
@@ -364,5 +432,11 @@ class MainActivity : Activity() {
         const val EXTRA_FROM_WALLPAPER = "dev.archcalendar.FROM_WALLPAPER"
         private val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
         private const val REQUEST_ACCOUNT = 2
+        private const val THEME_GROUP = 1
+        private val THEME_LABELS = listOf(
+            ThemeMode.DARK to "Gelap",
+            ThemeMode.LIGHT to "Terang",
+            ThemeMode.SYSTEM to "Ikuti sistem",
+        )
     }
 }

@@ -72,6 +72,21 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         textAlign = Paint.Align.CENTER
     }
 
+    /** Warna dial; ganti sebelum [draw] bila tema berubah. */
+    var palette: DialPalette = DialPalette.DARK
+        set(value) {
+            field = value
+            dialFill.color = value.dialFill
+            rimPaint.color = value.rim
+            tickPaint.color = value.tick
+            minuteTickPaint.color = value.minuteTick
+            numberPaint.color = value.number
+            handPaint.color = value.hand
+            textPaint.color = value.agendaText
+            mutedPaint.color = value.mutedText
+            datePaint.color = value.dateText
+        }
+
     private val oval = RectF()
     private val matrix = Matrix()
     private var maskShader: SweepGradient? = null

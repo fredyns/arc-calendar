@@ -8,6 +8,7 @@ import dev.archcalendar.domain.CalendarOccurrence
 import dev.archcalendar.domain.DialPlanner
 import dev.archcalendar.domain.PrayerTime
 import dev.archcalendar.domain.RenderPlan
+import dev.archcalendar.render.DialPalette
 import dev.archcalendar.render.DialRenderer
 import java.time.Clock
 import java.time.ZoneId
@@ -38,7 +39,13 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
     }
 
     init {
-        setBackgroundColor(0xFF0B0D14.toInt())
+        setPalette(DialPalette.DARK)
+    }
+
+    fun setPalette(palette: DialPalette) {
+        renderer.palette = palette
+        setBackgroundColor(palette.background)
+        invalidate()
     }
 
     fun setData(timed: List<CalendarOccurrence>, allDay: List<AllDayOccurrence>, prayers: List<PrayerTime>) {

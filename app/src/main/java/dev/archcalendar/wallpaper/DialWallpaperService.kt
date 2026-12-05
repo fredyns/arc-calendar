@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.ViewConfiguration
 import dev.archcalendar.MainActivity
+import dev.archcalendar.data.AppTheme
 import dev.archcalendar.data.DialDataLoader
 import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.DialPlanner
@@ -48,6 +49,7 @@ class DialWallpaperService : WallpaperService() {
         private val io = Executors.newSingleThreadExecutor()
 
         private var data: DialDataLoader.Snapshot? = null
+        private var palette = AppTheme.palette(applicationContext)
         private var visible = false
         private var width = 0
         private var height = 0
@@ -101,13 +103,19 @@ class DialWallpaperService : WallpaperService() {
             super.onSurfaceDestroyed(holder)
         }
 
-        override fun onComputeColors(): WallpaperColors? =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                // Gelap, tanpa HINT_SUPPORTS_DARK_TEXT: jam dan notifikasi sistem memakai teks terang.
-                WallpaperColors(Color.valueOf(BACKGROUND), Color.valueOf(Color.BLACK), null)
+        override fun onComputeColors(): WallpaperColors? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
+            val p = AppTheme.palette(applicationContext)
+            val primary = Color.valueOf(p.background)
+            val secondary = Color.valueOf(p.dialFill)
+            // Tema gelap: tanpa HINT_SUPPORTS_DARK_TEXT, jam dan notifikasi sistem memakai teks terang.
+            // Tema terang: minta teks gelap.
+            return if (!p.isDark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                WallpaperColors(primary, secondary, null, WallpaperColors.HINT_SUPPORTS_DARK_TEXT)
             } else {
-                null
+                WallpaperColors(primary, secondary, null)
             }
+        }
 
         /** Tap dari launcher (home) dikirim sebagai perintah, bukan MotionEvent. */
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
@@ -179,13 +187,20 @@ class DialWallpaperService : WallpaperService() {
                 now, zone,
                 snapshot?.timed.orEmpty(), snapshot?.allDay.orEmpty(), snapshot?.prayers.orEmpty(),
             )
+            // Tema dapat berubah dari aplikasi atau dari mode gelap sistem.
+            val current = AppTheme.palette(applicationContext)
+            if (current != palette) {
+                palette = current
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) notifyColorsChanged()
+            }
+            renderer.palette = palette
             val holder = surfaceHolder
             val canvas: Canvas? = runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) holder.lockHardwareCanvas() else holder.lockCanvas()
             }.getOrNull()
             if (canvas != null) {
                 try {
-                    canvas.drawColor(BACKGROUND)
+                    canvas.drawColor(palette.background)
                     val (cx, cy, radius) = dialGeometry()
                     renderer.draw(canvas, plan, cx, cy, radius * 0.94f, showSecondHand = false)
                 } finally {
@@ -198,7 +213,6 @@ class DialWallpaperService : WallpaperService() {
     }
 
     private companion object {
-        const val BACKGROUND = 0xFF0B0D14.toInt()
         const val DIAL_FRACTION = 0.9f
         const val DIAL_CENTER_Y = 0.5f
     }

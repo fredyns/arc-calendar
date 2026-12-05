@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import dev.archcalendar.MainActivity
 import dev.archcalendar.R
+import dev.archcalendar.data.AppTheme
 import dev.archcalendar.data.DialDataLoader
 import dev.archcalendar.domain.DialConfig
 import dev.archcalendar.domain.DialPlanner
@@ -98,6 +99,7 @@ class DialWidget : AppWidgetProvider() {
             val planner = DialPlanner(config)
             val plan = planner.plan(now, zone, data.timed, data.allDay, data.prayers)
             val renderer = DialRenderer(context.resources.displayMetrics.density, config)
+            renderer.palette = AppTheme.palette(context)
 
             for (id in ids) {
                 manager.updateAppWidget(id, views(context, renderer, plan, sizePx(context, manager.getAppWidgetOptions(id))))
