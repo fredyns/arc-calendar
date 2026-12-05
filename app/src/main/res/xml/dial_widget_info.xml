@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- updatePeriodMillis 30 menit hanya cadangan; pembaruan utama lewat alarm inexact di DialWidget. -->
+<!-- updatePeriodMillis 0: pembaruan berkala bawaan membangunkan HP saat layar mati. Pembaruan lewat alarm
+     inexact non-wakeup di DialWidget; sistem tetap mengirim APPWIDGET_UPDATE saat widget dipasang dan saat boot. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_dial"
@@ -11,5 +12,5 @@
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
     android:targetCellHeight="3"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
