@@ -32,6 +32,7 @@ class CalendarSource(private val context: Context) {
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.DISPLAY_COLOR,
+            CalendarContract.Calendars.ACCOUNT_TYPE,
         )
         val calendarFilter = if (hiddenCalendarIds.isEmpty()) {
             ""
@@ -54,6 +55,7 @@ class CalendarSource(private val context: Context) {
                     val isAllDay = c.getInt(4) == 1
                     val color = if (c.isNull(5)) DEFAULT_COLOR else c.getInt(5)
                     val key = "$eventId@$begin"
+                    val isOutlook = CalendarAccounts.isMicrosoftType(c.getString(6))
                     if (isAllDay) {
                         // Provider menyimpan all-day sebagai tengah malam UTC; akhir eksklusif.
                         val start = Instant.ofEpochMilli(begin).atOffset(ZoneOffset.UTC).toLocalDate()
@@ -61,7 +63,9 @@ class CalendarSource(private val context: Context) {
                         if (!endDate.isAfter(start)) endDate = start.plusDays(1)
                         allDay += AllDayOccurrence(key, start, endDate, title, color)
                     } else {
-                        timed += CalendarOccurrence(key, Instant.ofEpochMilli(begin), Instant.ofEpochMilli(end), title, color)
+                        timed += CalendarOccurrence(
+                            key, Instant.ofEpochMilli(begin), Instant.ofEpochMilli(end), title, color, isOutlook,
+                        )
                     }
                 }
             }

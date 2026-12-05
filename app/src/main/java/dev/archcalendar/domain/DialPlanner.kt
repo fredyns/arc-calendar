@@ -49,6 +49,7 @@ class DialPlanner(private val config: DialConfig = DialConfig()) {
                 startAngle = angleOf(c.s, zone),
                 sweepAngle = sweepOf(c.s, c.e),
                 color = c.ev.color,
+                isOutlook = c.ev.isOutlook,
             )
         }
 

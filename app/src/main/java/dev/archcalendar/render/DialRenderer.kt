@@ -2,6 +2,7 @@ package dev.archcalendar.render
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -35,6 +36,12 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
+    }
+    /** Titik-titik di tengah busur kalender Outlook; warna dasar dial agar tampak seperti lubang. */
+    private val arcDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = 0xFF000000.toInt()
     }
     private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
@@ -76,6 +83,7 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
         set(value) {
             field = value
             dialFill.color = value.dialFill
+            arcDotPaint.color = value.dialFill
             rimPaint.color = value.rim
             tickPaint.color = value.tick
             minuteTickPaint.color = value.minuteTick
@@ -142,11 +150,18 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
             if (plan.arcs.isNotEmpty()) {
                 val saved = canvas.saveLayer(cx - radius, cy - radius, cx + radius, cy + radius, null)
                 arcPaint.strokeWidth = ringStroke
+                // Titik bulat: garis putus-putus sepanjang 0 dengan ujung ROUND.
+                val dotSize = ringStroke * ARC_DOT_SIZE
+                if (arcDotPaint.strokeWidth != dotSize) {
+                    arcDotPaint.strokeWidth = dotSize
+                    arcDotPaint.pathEffect = DashPathEffect(floatArrayOf(0f, ringStroke * ARC_DOT_GAP), 0f)
+                }
                 for (arc in plan.arcs) {
                     val r = ringRadius(arc.ring)
                     oval.set(cx - r, cy - r, cx + r, cy + r)
                     arcPaint.color = arc.color or 0xFF000000.toInt()
                     canvas.drawArc(oval, arc.startAngle, arc.sweepAngle, false, arcPaint)
+                    if (arc.isOutlook) canvas.drawArc(oval, arc.startAngle, arc.sweepAngle, false, arcDotPaint)
                 }
                 maskPaint.shader = mask(cx, cy).also {
                     matrix.setRotate(plan.nowAngle, cx, cy)
@@ -327,6 +342,9 @@ class DialRenderer(private val density: Float, private val config: DialConfig = 
     companion object {
         const val PRAYER_GREEN = 0xFF2EE05A.toInt()
         const val SHADOW_COLOR = 0x99000000.toInt()
+        /** Diameter titik busur Outlook dan jarak antartitik, relatif terhadap tebal busur. */
+        const val ARC_DOT_SIZE = 0.35f
+        const val ARC_DOT_GAP = 0.9f
         const val SHADOW_BLUR_DP = 2.5f
         const val SHADOW_OFFSET_DP = 0.75f
         /** Tinggi angka jam relatif terhadap jari-jari dial angka. */

@@ -23,8 +23,7 @@ class CalendarAccounts(private val context: Context) {
         val isGoogle get() = account.type == GOOGLE_TYPE
 
         /** Akun Outlook (aplikasi Outlook) atau Exchange (akun bawaan HP / Gmail / Samsung Email). */
-        val isMicrosoft get() = account.type.contains("microsoft", ignoreCase = true) ||
-            account.type.contains("exchange", ignoreCase = true)
+        val isMicrosoft get() = isMicrosoftType(account.type)
 
         /** Nama penyedia untuk ditampilkan. */
         val providerLabel: String
@@ -157,5 +156,9 @@ class CalendarAccounts(private val context: Context) {
         const val GOOGLE_TYPE = "com.google"
         const val GOOGLE_CALENDAR_PACKAGE = "com.google.android.calendar"
         const val OUTLOOK_PACKAGE = "com.microsoft.office.outlook"
+
+        /** Tipe akun Outlook (aplikasi Outlook) atau Exchange (akun bawaan HP / Gmail / Samsung Email). */
+        fun isMicrosoftType(type: String?): Boolean = type != null &&
+            (type.contains("microsoft", ignoreCase = true) || type.contains("exchange", ignoreCase = true))
     }
 }

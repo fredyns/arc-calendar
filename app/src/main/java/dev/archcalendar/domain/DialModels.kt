@@ -9,6 +9,8 @@ data class CalendarOccurrence(
     val end: Instant,
     val title: String?,
     val color: Int,
+    /** Dari akun Outlook/Exchange; busurnya diberi titik-titik di tengah sebagai pembeda. */
+    val isOutlook: Boolean = false,
 )
 
 data class AllDayOccurrence(
@@ -27,6 +29,7 @@ data class PlannedArc(
     val startAngle: Float,
     val sweepAngle: Float,
     val color: Int,
+    val isOutlook: Boolean = false,
 )
 
 data class PlannedDot(val prayer: Prayer, val time: Instant, val angle: Float, val alpha: Float, val past: Boolean)
