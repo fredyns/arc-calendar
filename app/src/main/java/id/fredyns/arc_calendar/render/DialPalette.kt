@@ -6,8 +6,8 @@ data class DialPalette(
     /** Latar halaman aplikasi dan wallpaper di luar dial. */
     val background: Int,
     val dialFill: Int,
-    /** Lapisan warna di atas latar buram dial bila ada gambar latar (kaca gelap/terang). */
-    val dialGlass: Int,
+    /** Lapisan warna tembus dasar dial bila ada gambar latar atau di widget; tanpa blur. */
+    val dialTint: Int,
     /** Lapisan tipis di atas gambar latar agar teks halaman tetap terbaca. */
     val backgroundScrim: Int,
     val rim: Int,
@@ -29,7 +29,7 @@ data class DialPalette(
             isDark = true,
             background = 0xFF0B0D14.toInt(),
             dialFill = 0xFF000000.toInt(),
-            dialGlass = 0x40000000, // hitam 25%
+            dialTint = 0x40000000, // hitam 25%
             backgroundScrim = 0x40000000,
             rim = 0x26FFFFFF,
             tick = 0xFFFFFFFF.toInt(),
@@ -49,7 +49,7 @@ data class DialPalette(
             isDark = false,
             background = 0xFFEEF0F4.toInt(),
             dialFill = 0xFFFFFFFF.toInt(),
-            dialGlass = 0x4DFFFFFF, // putih 30%
+            dialTint = 0x4DFFFFFF, // putih 30%
             backgroundScrim = 0x40FFFFFF,
             rim = 0x33000000,
             tick = 0xFF1A1C22.toInt(),

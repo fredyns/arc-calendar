@@ -216,9 +216,7 @@ class DialWallpaperService : WallpaperService() {
                 }
             }
             val image = backdrop
-            renderer.glass = image?.let {
-                DialRenderer.Glass(it.blurred, Backdrop.centerCrop(it.blurred.width, it.blurred.height, width.toFloat(), height.toFloat()))
-            }
+            renderer.hasBackdrop = image != null
             val holder = surfaceHolder
             val canvas: Canvas? = runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) holder.lockHardwareCanvas() else holder.lockCanvas()

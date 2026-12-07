@@ -267,7 +267,7 @@ class MainActivity : Activity() {
                 backgroundImage.visibility = visible
                 backgroundScrim.visibility = visible
                 root.setBackgroundColor(if (backdrop != null) Color.TRANSPARENT else palette.background)
-                clockView.setBackdrop(backdrop, page)
+                clockView.setBackdrop(backdrop)
             }
         }
     }

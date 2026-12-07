@@ -6,6 +6,7 @@ lockscreen dan sebagai widget di layar utama.
 
 <p align="center">
   <img src="docs/screenshot.png" alt="Tampilan Arc Calendar: jam analog dengan busur agenda, titik waktu salat, dan gambar latar" width="320">
+  <img src="docs/screenshot_1.png" alt="Tema gelap dengan gambar latar: dasar dial berupa lapisan gelap transparan tanpa blur" width="320">
 </p>
 
 ## Fitur

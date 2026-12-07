@@ -51,9 +51,6 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
 
     private var palette = DialPalette.DARK
     private var backdrop: Backdrop? = null
-    private var backdropHost: View? = null
-    private val hostLocation = IntArray(2)
-    private val ownLocation = IntArray(2)
 
     /** Cache bagian dial yang diam; [cacheKey] menyimpan menit dan geometri saat cache digambar. */
     private var cache: Bitmap? = null
@@ -73,12 +70,11 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
     }
 
     /**
-     * Gambar latar yang dipasang di [host] (centerCrop, memenuhi host). Dial memakai versi buramnya
-     * sebagai kaca, disejajarkan dengan posisi view ini di dalam host. Null = dial dan latar warna solid.
+     * Gambar latar yang dipasang di belakang view ini. Bila ada, view transparan dan dasar dial hanya
+     * lapisan warna tembus tanpa blur. Null = dial dan latar warna solid.
      */
-    fun setBackdrop(backdrop: Backdrop?, host: View?) {
+    fun setBackdrop(backdrop: Backdrop?) {
         this.backdrop = backdrop
-        backdropHost = host
         updateBackground()
     }
 
@@ -87,14 +83,6 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
         if (backdrop != null) setBackgroundColor(Color.TRANSPARENT) else setBackgroundColor(palette.background)
         cacheDirty = true
         invalidate()
-    }
-
-    private fun glassFor(b: Backdrop, host: View): DialRenderer.Glass {
-        host.getLocationInWindow(hostLocation)
-        getLocationInWindow(ownLocation)
-        val matrix = Backdrop.centerCrop(b.blurred.width, b.blurred.height, host.width.toFloat(), host.height.toFloat())
-        matrix.postTranslate((hostLocation[0] - ownLocation[0]).toFloat(), (hostLocation[1] - ownLocation[1]).toFloat())
-        return DialRenderer.Glass(b.blurred, matrix)
     }
 
     fun setData(timed: List<CalendarOccurrence>, allDay: List<AllDayOccurrence>, prayers: List<PrayerTime>) {
@@ -149,20 +137,12 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
         }
         if (cacheDirty || key != cacheKey) {
             bitmap.eraseColor(Color.TRANSPARENT)
-            val b = backdrop
-            val host = backdropHost
-            renderer.glass = if (b != null && host != null && host.width > 0) glassFor(b, host) else null
+            renderer.hasBackdrop = backdrop != null
             renderer.draw(Canvas(bitmap), p, cx, cy, radius, DialLayer.UNDER_HANDS)
             cacheKey = key
             cacheDirty = false
         }
         return bitmap
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        // Posisi view di host ikut berubah, jadi kaca buram perlu disejajarkan ulang.
-        cacheDirty = true
     }
 
     override fun onDetachedFromWindow() {

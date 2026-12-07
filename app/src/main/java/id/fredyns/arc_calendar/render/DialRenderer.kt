@@ -1,7 +1,5 @@
 package id.fredyns.arc_calendar.render
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -43,8 +41,7 @@ class DialRenderer(
 ) {
 
     private val dialFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
-    private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val glassTintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dialTint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = 0x26FFFFFF
@@ -100,7 +97,7 @@ class DialRenderer(
         set(value) {
             field = value
             dialFill.color = value.dialFill
-            glassTintPaint.color = value.dialGlass
+            dialTint.color = value.dialTint
             arcDotPaint.color = value.dialFill
             rimPaint.color = value.rim
             tickPaint.color = value.tick
@@ -113,18 +110,10 @@ class DialRenderer(
         }
 
     /**
-     * Kaca buram untuk dasar dial: gambar latar buram dan matrix yang memetakannya ke koordinat kanvas
-     * (sejajar dengan gambar latar di belakang dial). Null = dasar dial warna solid.
+     * Ada gambar latar di belakang dial (aplikasi dan wallpaper). Bila true, dasar dial hanya lapisan warna
+     * tembus tanpa blur, sehingga gambar latar terlihat.
      */
-    class Glass(val blurred: Bitmap, val matrix: Matrix)
-
-    var glass: Glass? = null
-        set(value) {
-            field = value
-            glassPaint.shader = value?.let {
-                BitmapShader(it.blurred, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(it.matrix) }
-            }
-        }
+    var hasBackdrop: Boolean = false
 
     private val oval = RectF()
     private val matrix = Matrix()
@@ -173,15 +162,8 @@ class DialRenderer(
         val rNumbers = numbersRadius(rInner)
 
         if (layer == DialLayer.ALL || layer == DialLayer.UNDER_HANDS) {
-            // 1. Dasar dial: kaca buram bila ada gambar latar, kaca tembus untuk widget, selain itu warna solid.
-            if (glass != null) {
-                canvas.drawCircle(cx, cy, rEdge, glassPaint)
-                canvas.drawCircle(cx, cy, rEdge, glassTintPaint)
-            } else if (surface.translucentBase) {
-                canvas.drawCircle(cx, cy, rEdge, glassTintPaint)
-            } else {
-                canvas.drawCircle(cx, cy, rEdge, dialFill)
-            }
+            // 1. Dasar dial: lapisan warna tembus bila ada gambar latar atau di widget, selain itu warna solid.
+            canvas.drawCircle(cx, cy, rEdge, if (hasBackdrop || surface.translucentBase) dialTint else dialFill)
 
             // 2. Busur kalender paling bawah (di bawah tick dan angka), lalu mask SweepGradient
             //    (1 s.d. +6h, 0 di +12h).
