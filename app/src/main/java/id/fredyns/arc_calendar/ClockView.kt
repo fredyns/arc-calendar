@@ -59,6 +59,17 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
 
     private data class CacheKey(val minute: Long, val cx: Float, val cy: Float, val radius: Float)
 
+    /**
+     * Tinggi di atas paddingTop yang tidak boleh ditimpa dial (baris tombol). Dial tetap di tengah area
+     * selama muat; bila area pendek, dial mengecil dan turun agar tidak berada di bawah tombol.
+     */
+    var topReserve: Int = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     init {
         setPalette(DialPalette.DARK)
     }
@@ -115,10 +126,11 @@ class ClockView(context: Context, private val clock: Clock = Clock.systemUTC()) 
 
     override fun onDraw(canvas: Canvas) {
         val p = plan ?: return
-        val size = minOf(width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
+        val minTop = paddingTop + topReserve
+        val size = minOf(width - paddingLeft - paddingRight, height - minTop - paddingBottom)
         val radius = size / 2f * 0.94f
         val cx = paddingLeft + (width - paddingLeft - paddingRight) / 2f
-        val cy = paddingTop + (height - paddingTop - paddingBottom) / 2f
+        val cy = maxOf(paddingTop + (height - paddingTop - paddingBottom) / 2f, minTop + size / 2f)
         if (width <= 0 || height <= 0) return
         val key = CacheKey(p.now.epochSecond / 60, cx, cy, radius)
         val bitmap = staticLayer(p, key, cx, cy, radius)

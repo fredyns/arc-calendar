@@ -77,6 +77,7 @@ class MainActivity : Activity() {
     private lateinit var backgroundStore: BackgroundStore
     private lateinit var palette: DialPalette
     private lateinit var accountList: LinearLayout
+    private lateinit var accountTitle: TextView
     private lateinit var calendarSource: CalendarSource
     private lateinit var locationSource: LocationSource
     private lateinit var calendarAccounts: CalendarAccounts
@@ -124,7 +125,9 @@ class MainActivity : Activity() {
             onSelectionChanged = ::reloadCalendar,
         )
 
-        clockView = ClockView(this).apply { setPalette(palette) }
+        // Baris tombol atas (48dp + margin 4dp) dijaga bebas dari dial, supaya tombol latar di tengah
+        // tetap terlihat walau card akun tinggi (banyak akun) dan area jam menyusut.
+        clockView = ClockView(this).apply { setPalette(palette); topReserve = dp(52) }
         themeButton = iconButton(R.drawable.ic_theme, "Tema") { showThemeMenu(it) }
         lockButton = iconButton(R.drawable.ic_lock, "Kunci layar") { lockScreen() }
         backgroundButton = iconButton(R.drawable.ic_background, "Latar") { showBackgroundMenu(it) }
@@ -482,13 +485,14 @@ class MainActivity : Activity() {
                 setColor(palette.card)
                 cornerRadius = dp(16).toFloat()
             }
-            addView(TextView(this@MainActivity).apply {
+            accountTitle = TextView(this@MainActivity).apply {
                 text = "Account"
                 setTextColor(palette.cardTitle)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setTypeface(typeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(-1, -2))
+            }
+            addView(accountTitle, LinearLayout.LayoutParams(-1, -2))
             addView(accountList, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
             setOnClickListener { accountsPanel.show() }
         }
@@ -507,7 +511,10 @@ class MainActivity : Activity() {
 
     private fun showAccounts(names: List<String>) {
         accountList.removeAllViews()
-        val rows = names.ifEmpty { listOf("Belum ada akun terhubung") }
+        // Card hanya memuat MAX_CARD_ACCOUNTS nama agar tingginya tetap; sisanya cukup jumlah di judul
+        // (daftar lengkap ada di panel "Akun & kalender").
+        accountTitle.text = if (names.size > MAX_CARD_ACCOUNTS) "Account (${names.size})" else "Account"
+        val rows = names.ifEmpty { listOf("Belum ada akun terhubung") }.take(MAX_CARD_ACCOUNTS)
         for (name in rows) {
             accountList.addView(TextView(this).apply {
                 text = name
@@ -573,6 +580,7 @@ class MainActivity : Activity() {
         const val EXTRA_FROM_WALLPAPER = "id.fredyns.arc_calendar.FROM_WALLPAPER"
         private val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
         private const val REQUEST_ACCOUNT = 2
+        private const val MAX_CARD_ACCOUNTS = 2
         private const val REQUEST_BACKGROUND = 3
         private const val MENU_PICK_BACKGROUND = 1
         private const val MENU_CLEAR_BACKGROUND = 2
