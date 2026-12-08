@@ -61,6 +61,7 @@ class DialRenderer(
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRAYER_GREEN }
+    private val dotCenterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRAYER_ENTERED_RED }
     /** Bayangan gelap di bawah titik salat agar kontras di atas busur; shader dipasang per titik. */
     private val dotShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val minuteTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -265,6 +266,11 @@ class DialRenderer(
             dotPaint.alpha = alpha
             canvas.drawCircle(x, sy, shadowRadius, dotShadowPaint)
             canvas.drawCircle(x, y, prayerRadius, dotPaint)
+            // Waktu solat sudah masuk: titik merah di tengah.
+            if (dot.past) {
+                dotCenterPaint.alpha = alpha
+                canvas.drawCircle(x, y, prayerRadius * PRAYER_CENTER_RATIO, dotCenterPaint)
+            }
         }
     }
 
@@ -363,6 +369,8 @@ class DialRenderer(
 
     companion object {
         const val PRAYER_GREEN = 0xFF2EE05A.toInt()
+        const val PRAYER_ENTERED_RED = 0xFFD84315.toInt()
+        const val PRAYER_CENTER_RATIO = 0.45f
         const val SHADOW_COLOR = 0x99000000.toInt()
         /** Diameter titik busur Outlook dan jarak antartitik, relatif terhadap tebal busur. */
         const val ARC_DOT_SIZE = 0.35f
