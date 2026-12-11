@@ -1,20 +1,20 @@
-package id.fredyns.arc_calendar
+package id.fredyns.calendar_watch
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
-import id.fredyns.arc_calendar.domain.AllDayOccurrence
-import id.fredyns.arc_calendar.domain.CalendarOccurrence
-import id.fredyns.arc_calendar.domain.DialPlanner
-import id.fredyns.arc_calendar.domain.PrayerTime
-import id.fredyns.arc_calendar.domain.RenderPlan
-import id.fredyns.arc_calendar.render.Backdrop
-import id.fredyns.arc_calendar.render.DialPalette
-import id.fredyns.arc_calendar.render.DialLayer
-import id.fredyns.arc_calendar.render.DialRenderer
-import id.fredyns.arc_calendar.render.DialSurface
+import id.fredyns.calendar_watch.domain.AllDayOccurrence
+import id.fredyns.calendar_watch.domain.CalendarOccurrence
+import id.fredyns.calendar_watch.domain.DialPlanner
+import id.fredyns.calendar_watch.domain.PrayerTime
+import id.fredyns.calendar_watch.domain.RenderPlan
+import id.fredyns.calendar_watch.render.Backdrop
+import id.fredyns.calendar_watch.render.DialPalette
+import id.fredyns.calendar_watch.render.DialLayer
+import id.fredyns.calendar_watch.render.DialRenderer
+import id.fredyns.calendar_watch.render.DialSurface
 import java.time.Clock
 import java.time.ZoneId
 

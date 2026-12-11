@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.data
+package id.fredyns.calendar_watch.data
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -8,7 +8,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
-import id.fredyns.arc_calendar.render.Backdrop
+import id.fredyns.calendar_watch.render.Backdrop
 import java.io.File
 import kotlin.math.max
 

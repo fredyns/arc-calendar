@@ -1,12 +1,12 @@
-package id.fredyns.arc_calendar.data
+package id.fredyns.calendar_watch.data
 
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
-import id.fredyns.arc_calendar.domain.AllDayOccurrence
-import id.fredyns.arc_calendar.domain.CalendarOccurrence
+import id.fredyns.calendar_watch.domain.AllDayOccurrence
+import id.fredyns.calendar_watch.domain.CalendarOccurrence
 import java.time.Instant
 import java.time.ZoneOffset
 

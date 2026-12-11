@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.data
+package id.fredyns.calendar_watch.data
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -9,10 +9,10 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
-import id.fredyns.arc_calendar.domain.DialConfig
-import id.fredyns.arc_calendar.domain.GeoPoint
-import id.fredyns.arc_calendar.domain.distanceKm
-import id.fredyns.arc_calendar.domain.isPlausibleForZone
+import id.fredyns.calendar_watch.domain.DialConfig
+import id.fredyns.calendar_watch.domain.GeoPoint
+import id.fredyns.calendar_watch.domain.distanceKm
+import id.fredyns.calendar_watch.domain.isPlausibleForZone
 import java.time.Instant
 import java.time.ZoneId
 

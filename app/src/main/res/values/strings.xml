@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Arc Calendar</string>
+    <string name="app_name">Calendar Watch</string>
     <string name="wallpaper_description">Jam dial dengan agenda dan jadwal salat untuk lockscreen</string>
     <string name="widget_description">Jam dial dengan agenda dan jadwal salat</string>
-    <string name="lock_service_label">Kunci layar Arc Calendar</string>
+    <string name="lock_service_label">Kunci layar Calendar Watch</string>
     <string name="lock_service_summary">Mengunci layar dari tombol gembok di aplikasi</string>
-    <string name="lock_service_description">Dipakai hanya untuk mengunci layar saat tombol gembok di aplikasi Arc Calendar diketuk, sama seperti menekan tombol power. Layanan ini tidak membaca isi layar dan tidak menerima kejadian apa pun dari aplikasi lain.</string>
+    <string name="lock_service_description">Dipakai hanya untuk mengunci layar saat tombol gembok di aplikasi Calendar Watch diketuk, sama seperti menekan tombol power. Layanan ini tidak membaca isi layar dan tidak menerima kejadian apa pun dari aplikasi lain.</string>
 </resources>

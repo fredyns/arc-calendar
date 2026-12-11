@@ -1,11 +1,11 @@
-package id.fredyns.arc_calendar.data
+package id.fredyns.calendar_watch.data
 
 import android.content.Context
-import id.fredyns.arc_calendar.domain.AllDayOccurrence
-import id.fredyns.arc_calendar.domain.CalendarOccurrence
-import id.fredyns.arc_calendar.domain.DialConfig
-import id.fredyns.arc_calendar.domain.PrayerCalculator
-import id.fredyns.arc_calendar.domain.PrayerTime
+import id.fredyns.calendar_watch.domain.AllDayOccurrence
+import id.fredyns.calendar_watch.domain.CalendarOccurrence
+import id.fredyns.calendar_watch.domain.DialConfig
+import id.fredyns.calendar_watch.domain.PrayerCalculator
+import id.fredyns.calendar_watch.domain.PrayerTime
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate

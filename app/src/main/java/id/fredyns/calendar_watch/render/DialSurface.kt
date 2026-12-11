@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.render
+package id.fredyns.calendar_watch.render
 
 /**
  * Tempat jam digambar. Satu [DialRenderer] dipakai ketiganya; perbedaan kemampuan tiap tempat dikumpulkan

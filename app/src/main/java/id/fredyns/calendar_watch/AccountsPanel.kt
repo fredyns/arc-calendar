@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar
+package id.fredyns.calendar_watch
 
 import android.accounts.Account
 import android.app.Activity
@@ -18,7 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import id.fredyns.arc_calendar.data.CalendarAccounts
+import id.fredyns.calendar_watch.data.CalendarAccounts
 import java.util.concurrent.Executor
 
 /**

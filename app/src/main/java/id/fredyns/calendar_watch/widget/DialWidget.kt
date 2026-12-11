@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.widget
+package id.fredyns.calendar_watch.widget
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -14,16 +14,16 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.widget.RemoteViews
-import id.fredyns.arc_calendar.MainActivity
-import id.fredyns.arc_calendar.R
-import id.fredyns.arc_calendar.data.AppTheme
-import id.fredyns.arc_calendar.data.DialDataLoader
-import id.fredyns.arc_calendar.domain.DialConfig
-import id.fredyns.arc_calendar.domain.DialPlanner
-import id.fredyns.arc_calendar.domain.RenderPlan
-import id.fredyns.arc_calendar.render.DialLayer
-import id.fredyns.arc_calendar.render.DialRenderer
-import id.fredyns.arc_calendar.render.DialSurface
+import id.fredyns.calendar_watch.MainActivity
+import id.fredyns.calendar_watch.R
+import id.fredyns.calendar_watch.data.AppTheme
+import id.fredyns.calendar_watch.data.DialDataLoader
+import id.fredyns.calendar_watch.domain.DialConfig
+import id.fredyns.calendar_watch.domain.DialPlanner
+import id.fredyns.calendar_watch.domain.RenderPlan
+import id.fredyns.calendar_watch.render.DialLayer
+import id.fredyns.calendar_watch.render.DialRenderer
+import id.fredyns.calendar_watch.render.DialSurface
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -69,7 +69,7 @@ class DialWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private const val ACTION_REFRESH = "id.fredyns.arc_calendar.widget.REFRESH"
+        private const val ACTION_REFRESH = "id.fredyns.calendar_watch.widget.REFRESH"
         private val WIDGET_STEP: Duration = Duration.ofMinutes(5)
         private const val DEFAULT_SIZE_DP = 220
         /** Batas sisi bitmap agar total bitmap RemoteViews jauh di bawah batas memori widget. */

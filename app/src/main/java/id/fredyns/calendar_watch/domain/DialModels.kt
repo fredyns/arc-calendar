@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.domain
+package id.fredyns.calendar_watch.domain
 
 import java.time.Instant
 import java.time.LocalDate

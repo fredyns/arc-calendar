@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.lock
+package id.fredyns.calendar_watch.lock
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context

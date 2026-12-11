@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.render
+package id.fredyns.calendar_watch.render
 
 /** Warna dial dan halaman untuk tema gelap atau terang. Warna kalender dan titik salat tidak berubah. */
 data class DialPalette(

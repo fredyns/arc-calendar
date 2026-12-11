@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.render
+package id.fredyns.calendar_watch.render
 
 import android.graphics.Bitmap
 import android.graphics.Matrix

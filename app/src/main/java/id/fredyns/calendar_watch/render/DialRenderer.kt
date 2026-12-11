@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.render
+package id.fredyns.calendar_watch.render
 
 import android.graphics.Canvas
 import android.graphics.Color
@@ -14,9 +14,9 @@ import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
-import id.fredyns.arc_calendar.domain.AgendaMarker
-import id.fredyns.arc_calendar.domain.DialConfig
-import id.fredyns.arc_calendar.domain.RenderPlan
+import id.fredyns.calendar_watch.domain.AgendaMarker
+import id.fredyns.calendar_watch.domain.DialConfig
+import id.fredyns.calendar_watch.domain.RenderPlan
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin

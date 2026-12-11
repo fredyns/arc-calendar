@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.domain
+package id.fredyns.calendar_watch.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

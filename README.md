@@ -1,11 +1,11 @@
-# Arc Calendar
+# Calendar Watch
 
 Jam analog untuk Android yang menampilkan agenda 12 jam ke depan sebagai busur di sekeliling dial,
 lengkap dengan titik waktu salat. Tampilan yang sama bisa dipasang sebagai live wallpaper di
 lockscreen dan sebagai widget di layar utama.
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Tampilan Arc Calendar: jam analog dengan busur agenda, titik waktu salat, dan gambar latar" width="320">
+  <img src="docs/screenshot.png" alt="Tampilan Calendar Watch: jam analog dengan busur agenda, titik waktu salat, dan gambar latar" width="320">
   <img src="docs/screenshot_1.png" alt="Tema gelap dengan gambar latar: dasar dial berupa lapisan gelap transparan tanpa blur" width="320">
 </p>
 
@@ -30,7 +30,7 @@ lockscreen dan sebagai widget di layar utama.
 
 ## Privasi
 
-Arc Calendar tidak meminta izin internet. Kalender, lokasi, dan jadwal salat dibaca dan dihitung
+Calendar Watch tidak meminta izin internet. Kalender, lokasi, dan jadwal salat dibaca dan dihitung
 di perangkat, dan tidak dikirim ke mana pun.
 
 | Izin | Kegunaan |
@@ -69,7 +69,7 @@ Kalau Gradle mengeluh butuh JVM 17, arahkan `JAVA_HOME` ke JDK bawaan Android St
 
 ## Struktur kode
 
-Package: `id.fredyns.arc_calendar`
+Package: `id.fredyns.calendar_watch`
 
 | Folder | Isi |
 |---|---|

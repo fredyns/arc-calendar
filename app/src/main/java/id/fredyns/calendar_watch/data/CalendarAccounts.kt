@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.data
+package id.fredyns.calendar_watch.data
 
 import android.accounts.Account
 import android.accounts.AccountManager

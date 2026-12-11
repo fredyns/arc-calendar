@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar.wallpaper
+package id.fredyns.calendar_watch.wallpaper
 
 import android.app.WallpaperColors
 import android.app.WallpaperManager
@@ -17,15 +17,15 @@ import android.service.wallpaper.WallpaperService
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.ViewConfiguration
-import id.fredyns.arc_calendar.MainActivity
-import id.fredyns.arc_calendar.data.AppTheme
-import id.fredyns.arc_calendar.data.BackgroundStore
-import id.fredyns.arc_calendar.data.DialDataLoader
-import id.fredyns.arc_calendar.domain.DialConfig
-import id.fredyns.arc_calendar.domain.DialPlanner
-import id.fredyns.arc_calendar.render.Backdrop
-import id.fredyns.arc_calendar.render.DialRenderer
-import id.fredyns.arc_calendar.render.DialSurface
+import id.fredyns.calendar_watch.MainActivity
+import id.fredyns.calendar_watch.data.AppTheme
+import id.fredyns.calendar_watch.data.BackgroundStore
+import id.fredyns.calendar_watch.data.DialDataLoader
+import id.fredyns.calendar_watch.domain.DialConfig
+import id.fredyns.calendar_watch.domain.DialPlanner
+import id.fredyns.calendar_watch.render.Backdrop
+import id.fredyns.calendar_watch.render.DialRenderer
+import id.fredyns.calendar_watch.render.DialSurface
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId

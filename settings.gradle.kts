@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "arch-calendar"
+rootProject.name = "calendar-watch"
 include(":app")

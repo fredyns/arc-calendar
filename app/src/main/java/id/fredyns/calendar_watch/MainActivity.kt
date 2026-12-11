@@ -1,4 +1,4 @@
-package id.fredyns.arc_calendar
+package id.fredyns.calendar_watch
 
 import android.Manifest
 import android.accounts.AccountManager
@@ -35,20 +35,20 @@ import android.widget.PopupMenu
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import id.fredyns.arc_calendar.data.AppTheme
-import id.fredyns.arc_calendar.data.BackgroundStore
-import id.fredyns.arc_calendar.data.CalendarAccounts
-import id.fredyns.arc_calendar.data.CalendarSource
-import id.fredyns.arc_calendar.data.LocationSource
-import id.fredyns.arc_calendar.data.ThemeMode
-import id.fredyns.arc_calendar.domain.DialConfig
-import id.fredyns.arc_calendar.lock.LockScreenService
-import id.fredyns.arc_calendar.domain.PrayerCalculator
-import id.fredyns.arc_calendar.domain.PrayerTime
-import id.fredyns.arc_calendar.domain.RenderPlan
-import id.fredyns.arc_calendar.render.DialPalette
-import id.fredyns.arc_calendar.wallpaper.DialWallpaperService
-import id.fredyns.arc_calendar.widget.DialWidget
+import id.fredyns.calendar_watch.data.AppTheme
+import id.fredyns.calendar_watch.data.BackgroundStore
+import id.fredyns.calendar_watch.data.CalendarAccounts
+import id.fredyns.calendar_watch.data.CalendarSource
+import id.fredyns.calendar_watch.data.LocationSource
+import id.fredyns.calendar_watch.data.ThemeMode
+import id.fredyns.calendar_watch.domain.DialConfig
+import id.fredyns.calendar_watch.lock.LockScreenService
+import id.fredyns.calendar_watch.domain.PrayerCalculator
+import id.fredyns.calendar_watch.domain.PrayerTime
+import id.fredyns.calendar_watch.domain.RenderPlan
+import id.fredyns.calendar_watch.render.DialPalette
+import id.fredyns.calendar_watch.wallpaper.DialWallpaperService
+import id.fredyns.calendar_watch.widget.DialWidget
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -577,7 +577,7 @@ class MainActivity : Activity() {
 
     companion object {
         /** Ditandai oleh live wallpaper saat dial diketuk. */
-        const val EXTRA_FROM_WALLPAPER = "id.fredyns.arc_calendar.FROM_WALLPAPER"
+        const val EXTRA_FROM_WALLPAPER = "id.fredyns.calendar_watch.FROM_WALLPAPER"
         private val OPEN_SYNC_INTERVAL_MS = Duration.ofMinutes(15).toMillis()
         private const val REQUEST_ACCOUNT = 2
         private const val MAX_CARD_ACCOUNTS = 2
